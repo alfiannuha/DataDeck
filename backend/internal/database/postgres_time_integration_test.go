@@ -36,7 +36,19 @@ func TestPostgresTimeDecodingIntegration(t *testing.T) {
 	}
 	defer func() { _ = manager.Close("timecheck", "") }()
 
-	result, err := (database.Postgres{}).Execute(ctx, db,
+	pg := database.Postgres{}
+	if _, err := pg.Execute(ctx, db, "CREATE TABLE IF NOT EXISTS dd_time_test(start_time time, end_time time, precise time, dt timestamp, d date)"); err != nil {
+		t.Fatalf("create: %v", err)
+	}
+	defer func() { _, _ = pg.Execute(ctx, db, "DROP TABLE IF EXISTS dd_time_test") }()
+	if _, err := pg.Execute(ctx, db, "TRUNCATE dd_time_test"); err != nil {
+		t.Fatalf("truncate: %v", err)
+	}
+	if _, err := pg.Execute(ctx, db, "INSERT INTO dd_time_test VALUES ('08:00:00','23:59:59','08:00:00.123456','2026-12-03 14:30:00','2026-12-03')"); err != nil {
+		t.Fatalf("insert: %v", err)
+	}
+
+	result, err := pg.Execute(ctx, db,
 		"SELECT start_time, end_time, precise, dt, d FROM dd_time_test")
 	if err != nil {
 		t.Fatalf("execute: %v", err)
