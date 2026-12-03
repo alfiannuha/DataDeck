@@ -29,6 +29,7 @@ function tableTab(overrides: Partial<TableDataTab> = {}): TableDataTab {
     sort: [],
     page: 1,
     pageSize: 100,
+    filterOpen: false,
     ...overrides,
   };
 }

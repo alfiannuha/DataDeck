@@ -46,6 +46,9 @@ import type {
   TestConnectionResponse,
   ImportValidationRequest,
   ImportMapping,
+  UpdateStatus,
+  UpdateApplyRequest,
+  UpdateApplyResult,
 } from "@/types/api";
 
 /**
@@ -55,6 +58,20 @@ import type {
 
 export function getHealth(signal?: AbortSignal): Promise<HealthResponse> {
   return apiFetch<HealthResponse>("/health", { signal });
+}
+
+/** Check the latest release (proxied through the backend to avoid CORS). */
+export function checkUpdate(signal?: AbortSignal): Promise<UpdateStatus> {
+  return apiFetch<UpdateStatus>("/update/check", { signal, cache: "no-store" });
+}
+
+/** Download, verify, install and restart via the backend updater. */
+export function applyUpdate(body: UpdateApplyRequest): Promise<UpdateApplyResult> {
+  return apiFetch<UpdateApplyResult>("/update/apply", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
 }
 
 export function listConnections(

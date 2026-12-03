@@ -3,6 +3,30 @@
 All notable changes to DataDeck are documented here. This project follows
 [Semantic Versioning](https://semver.org/).
 
+## [0.6.4] — 2026-12-04
+
+### Fixed
+- **Auto update now works end-to-end.** The check/download previously ran in the
+  browser, but GitHub serves release assets from `release-assets.githubusercontent.com`
+  with no `Access-Control-Allow-Origin`, so the download could never complete and
+  the flow only opened the release page. The check, download, SHA-256 verification,
+  atomic install, and restart now run in the **backend** (no CORS, authoritative
+  `runtime.GOOS/GOARCH`), and success is confirmed only after `/health` reports the
+  new version. Failed installs roll back to the previous binary.
+- **Update button label** is dynamic: `Update to vX.Y.Z` from the latest valid
+  release (never hardcoded), with an "Update Unavailable" path (open release page)
+  when no asset exists for the platform.
+- **Data Browser filters are isolated per tab.** The filter panel's open state is
+  now stored on each `TableDataTab` (by stable tab id) and the tab surface is keyed
+  by tab id, so opening/applying filters in one tab no longer leaks into another.
+
+### Changed
+- macOS auto-update replaces the embedded backend executable (atomically) rather
+  than the `.app` bundle, keeping `Info.plist`, resources, icon, and the launcher
+  intact; the launcher keeps supervising the same process.
+- Windows/Linux are handled by the same backend updater (Windows reports that
+  automatic install is unsupported and links to the release page).
+
 ## [0.6.3] — 2026-12-03
 
 ### Fixed

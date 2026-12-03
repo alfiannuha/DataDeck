@@ -138,3 +138,28 @@ export type TableImportValidation = Schemas["model.TableImportValidation"];
 export type ImportValidationError = Schemas["model.ImportValidationError"];
 export type TableImportExecutionResult = Schemas["model.TableImportExecutionResult"];
 export type ImportValidationRequest = Schemas["handler.ImportValidationRequest"];
+
+/* In-app updater (v0.6.4) — served by the backend to avoid the GitHub asset
+ * CORS block. */
+export interface UpdateStatus {
+  current_version: string;
+  latest_version: string;
+  available: boolean;
+  release_notes: string;
+  published_at: string;
+  asset_name: string;
+  checksum_url: string;
+}
+
+export interface UpdateApplyRequest {
+  latest_version: string;
+  asset_name: string;
+  asset_url: string;
+  checksum_url: string;
+}
+
+export interface UpdateApplyResult {
+  previous_version: string;
+  new_version: string;
+  restart_required: boolean;
+}

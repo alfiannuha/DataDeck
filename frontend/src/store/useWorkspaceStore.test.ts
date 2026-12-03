@@ -295,6 +295,51 @@ describe("useWorkspaceStore", () => {
     expect(tabB.filters).toEqual([]);
   });
 
+  it("isolates filter panel visibility per tab (v0.6.4)", () => {
+    useWorkspaceStore.getState().openTableData("c1", "alpha", "public", "a");
+    useWorkspaceStore.getState().openTableData("c1", "beta", "public", "b");
+    const [idA, idB] = useWorkspaceStore.getState().tabs
+      .filter((tab) => tab.kind === "table-data")
+      .map((tab) => tab.id);
+
+    // New tabs start closed.
+    const initial = useWorkspaceStore.getState().tabs.filter(
+      (tab) => tab.kind === "table-data",
+    );
+    expect(initial.every((tab) => tab.kind === "table-data" && !tab.filterOpen)).toBe(true);
+
+    // Open filters on Tab A only.
+    useWorkspaceStore.getState().updateTableData(idA, { filterOpen: true });
+    const [afterA, afterB] = useWorkspaceStore.getState().tabs.filter(
+      (tab) => tab.kind === "table-data",
+    );
+    expect(afterA.kind === "table-data" && afterA.filterOpen).toBe(true);
+    expect(afterB.kind === "table-data" && afterB.filterOpen).toBe(false);
+
+    // Applying filters on A must not touch B's filters.
+    useWorkspaceStore.getState().updateTableData(idA, {
+      filters: [{ column: "status", operator: "equals", value: "ACTIVE" }],
+    });
+    const [, b2] = useWorkspaceStore.getState().tabs.filter((tab) => tab.kind === "table-data");
+    expect(b2.kind === "table-data" && b2.filters).toEqual([]);
+
+    // Open on B independently; A stays open.
+    useWorkspaceStore.getState().updateTableData(idB, { filterOpen: true });
+    const [a3, b3] = useWorkspaceStore.getState().tabs.filter((tab) => tab.kind === "table-data");
+    expect(a3.kind === "table-data" && a3.filterOpen).toBe(true);
+    expect(b3.kind === "table-data" && b3.filterOpen).toBe(true);
+  });
+
+  it("clears filter state when a tab is closed", () => {
+    useWorkspaceStore.getState().openTableData("c1", "alpha", "public", "a");
+    const id = useWorkspaceStore.getState().activeTabId!;
+    useWorkspaceStore.getState().updateTableData(id, { filterOpen: true });
+    useWorkspaceStore.getState().closeTab(id);
+    expect(
+      useWorkspaceStore.getState().tabs.some((tab) => tab.id === id),
+    ).toBe(false);
+  });
+
   it("does not let Query-only actions corrupt Table Data tabs", () => {
     useWorkspaceStore.getState().openTableData("c1", "ccm", "public", "users");
     const tableId = useWorkspaceStore.getState().activeTabId!;

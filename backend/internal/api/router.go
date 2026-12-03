@@ -68,9 +68,12 @@ func (s *Server) Router() http.Handler {
 	connections := handler.NewConnectionHandler(s.connections, s.groups, s.manager, s.credentials, s.logger)
 	queries := handler.NewQueryHandler(s.connections, s.history, s.manager, s.credentials, s.logger)
 	savedQueries := handler.NewSavedQueryHandler(s.savedQueries, s.logger)
+	update := handler.NewUpdateHandler(s.logger)
 
 	r.Route("/api/v1", func(r chi.Router) {
 		r.Get("/health", s.handleHealth)
+		r.Get("/update/check", update.Check)
+		r.Post("/update/apply", update.Apply)
 
 		r.Get("/connections", connections.List)
 		r.Get("/connections/status", connections.PoolStatus)

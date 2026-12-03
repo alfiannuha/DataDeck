@@ -100,7 +100,7 @@ export function TableDataView() {
     ),
   );
   const updateTableData = useWorkspaceStore((state) => state.updateTableData);
-  const [filterOpen, setFilterOpen] = useState(false);
+  const filterOpen = tab?.kind === "table-data" ? tab.filterOpen : false;
   const [dialog, setDialog] = useState<DialogState | null>(null);
   const [menuOpenIndex, setMenuOpenIndex] = useState<number | null>(null);
   const [status, setStatus] = useState<string | null>(null);
@@ -691,7 +691,7 @@ export function TableDataView() {
             aria-label="Filter table data"
             aria-expanded={filterOpen}
             disabled={!data}
-            onClick={() => setFilterOpen((open) => !open)}
+            onClick={() => updateTableData(tab.id, { filterOpen: !filterOpen })}
           >
             <Filter size={12} aria-hidden="true" />
             Filter
@@ -721,7 +721,7 @@ export function TableDataView() {
           applied={tab.filters}
           onApply={applyFilters}
           onClear={clearFilters}
-          onClose={() => setFilterOpen(false)}
+          onClose={() => updateTableData(tab.id, { filterOpen: false })}
         />
       ) : null}
 

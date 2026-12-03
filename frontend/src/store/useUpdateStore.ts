@@ -3,41 +3,31 @@
 import { create } from "zustand";
 
 import { BUILD_INFO } from "@/lib/build-info";
-import {
-  checksumAssetName,
-  detectPlatform,
-  extractChecksum,
-  fetchLatestRelease,
-  selectAsset,
-  type ReleaseAsset,
-  type ReleaseInfo,
-} from "@/lib/github-release";
-import { isNewer } from "@/lib/version";
+import { checkUpdate, applyUpdate, getHealth } from "@/lib/api/endpoints";
+import type { UpdateStatus } from "@/types/api";
 import {
   clearReminder,
-  getChangelogPending,
   recordCheck,
   reminderDue,
+  setLastInstalled,
   setReminder,
 } from "@/lib/update-persistence";
 
-export type UpdateStatus =
+export type UpdateStatusKind =
   | "idle"
   | "checking"
   | "available"
-  | "downloading"
-  | "verifying"
-  | "ready"
+  | "installing"
+  | "restarting"
   | "error";
 
 interface UpdateStore {
-  status: UpdateStatus;
-  latest: ReleaseInfo | null;
-  asset: ReleaseAsset | null;
-  progress: { received: number; total: number } | null;
+  status: UpdateStatusKind;
+  latest: UpdateStatus | null;
+  /** True when the release has no asset for this host platform. */
+  assetUnavailable: boolean;
   error: string | null;
   dialogOpen: boolean;
-  /** True when there is a never-seen changelog for a just-installed version. */
   check: (options?: { manual?: boolean }) => Promise<void>;
   openDialog: () => void;
   closeDialog: () => void;
@@ -51,28 +41,29 @@ let checking = false;
 export const useUpdateStore = create<UpdateStore>((set, get) => ({
   status: "idle",
   latest: null,
-  asset: null,
-  progress: null,
+  assetUnavailable: false,
   error: null,
   dialogOpen: false,
 
   async check(options?: { manual?: boolean }) {
-    if (checking || get().status === "downloading" || get().status === "verifying") return;
+    if (checking || get().status === "installing" || get().status === "restarting") return;
     checking = true;
     set({ status: "checking", error: null });
     try {
-      const latest = await fetchLatestRelease({ channel: BUILD_INFO.channel });
-      recordCheck(latest?.tag_name ?? null);
-      if (latest && isNewer(latest.tag_name, BUILD_INFO.version)) {
-        set({ latest, status: "available" });
-        // Reminder gate applies to automatic checks; a manual check always opens
-        // the dialog so the user gets explicit feedback.
-        if (options?.manual || reminderDue(latest.tag_name)) {
+      const info = await checkUpdate();
+      recordCheck(info.available ? info.latest_version : null);
+      if (info.available) {
+        set({
+          latest: info,
+          assetUnavailable: !info.asset_name,
+          status: "available",
+        });
+        if (options?.manual || reminderDue(info.latest_version)) {
           set({ dialogOpen: true });
         }
       } else {
         clearReminder();
-        set({ latest: null, status: "idle" });
+        set({ latest: null, assetUnavailable: false, status: "idle" });
         if (options?.manual) set({ dialogOpen: true });
       }
     } catch {
@@ -93,49 +84,42 @@ export const useUpdateStore = create<UpdateStore>((set, get) => ({
 
   remindLater() {
     const latest = get().latest;
-    if (latest) setReminder(latest.tag_name);
+    if (latest) setReminder(latest.latest_version);
     set({ dialogOpen: false });
   },
 
   async startUpdate() {
-    const latest = get().latest;
-    if (!latest) return;
-    const platform = detectPlatform();
-    const asset = selectAsset(latest.assets, latest.tag_name, platform);
-    if (!asset) {
-      set({ status: "error", error: `No update asset is available for ${platform.os}/${platform.arch}.` });
+    const info = get().latest;
+    if (!info) return;
+    if (!info.asset_name) {
+      set({ status: "error", error: "No update asset is available for your platform. Use the release page." });
       return;
     }
-    set({ status: "downloading", asset, progress: null, error: null });
+    set({ status: "installing", error: null });
     try {
-      const checksumName = checksumAssetName(platform);
-      let checksum: string | null = null;
-      if (checksumName) {
-        const checksumAsset = latest.assets.find((a) => a.name === checksumName);
-        if (checksumAsset) {
-          const checksumResponse = await fetch(checksumAsset.browser_download_url, { cache: "no-store" });
-          if (checksumResponse.ok) {
-            checksum = extractChecksum(await checksumResponse.text(), asset.name);
-          }
-        }
+      const assetURL = `https://github.com/alfiannuha/DataDeck/releases/download/${info.latest_version}/${info.asset_name}`;
+      await applyUpdate({
+        latest_version: info.latest_version,
+        asset_name: info.asset_name,
+        asset_url: assetURL,
+        checksum_url: info.checksum_url,
+      });
+      // The backend replaced the binary and is re-executing the new version. Poll
+      // /health until it reports the new version, then reload so this page is
+      // served by the new embedded frontend. Only then is success confirmed.
+      set({ status: "restarting" });
+      const target = normalize(info.latest_version);
+      const confirmed = await waitForVersion(target, 30000);
+      if (confirmed) {
+        setLastInstalled(target);
+        clearReminder();
+        window.location.reload();
+      } else {
+        set({
+          status: "error",
+          error: "The app did not come back on the new version in time. Reload to retry.",
+        });
       }
-
-      const received = await downloadWithProgress(asset.browser_download_url, asset.size, (receivedBytes, total) =>
-        set({ progress: { received: receivedBytes, total } }),
-      );
-
-      set({ status: "verifying" });
-      const digest = await sha256Hex(received);
-      if (checksum && digest !== checksum) {
-        set({ status: "error", error: "Checksum verification failed. The update was not applied." });
-        return;
-      }
-
-      // The asset downloads and verifies, but DataDeck does not replace its own
-      // running binary in place (unsafe across platforms). It stays "ready" and
-      // the user finishes via the official release page. We do NOT mark this as
-      // installed, so no changelog is claimed for an update that did not apply.
-      set({ status: "ready", progress: null });
     } catch (cause) {
       set({
         status: "error",
@@ -145,49 +129,33 @@ export const useUpdateStore = create<UpdateStore>((set, get) => ({
   },
 
   dismissError() {
-    set({ error: null, status: "available" });
+    set({ error: null, status: get().latest ? "available" : "idle" });
   },
 }));
 
-/** Stream a URL to a Blob while reporting byte progress. */
-async function downloadWithProgress(
-  url: string,
-  total: number,
-  onProgress: (received: number, total: number) => void,
-): Promise<Blob> {
-  const response = await fetch(url, { cache: "no-store" });
-  if (!response.ok) throw new Error(`Download failed (${response.status})`);
-  const expectedTotal = total > 0 ? total : Number(response.headers.get("content-length")) || 0;
-  if (!response.body) {
-    const blob = await response.blob();
-    onProgress(blob.size, expectedTotal || blob.size);
-    return blob;
-  }
-  const reader = response.body.getReader();
-  const chunks: BlobPart[] = [];
-  let received = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    if (value) {
-      chunks.push(value);
-      received += value.length;
-      onProgress(received, expectedTotal);
+/** The version the app is currently running. */
+export const currentVersion = BUILD_INFO.version;
+
+/** Strip a leading "v" for comparisons. */
+function normalize(version: string): string {
+  return version.replace(/^v/i, "");
+}
+
+/**
+ * Poll the backend /health until it reports the target version (the new binary
+ * is serving). Returns false on timeout. This is how success is confirmed — the
+ * update is never marked complete on the strength of the download alone.
+ */
+async function waitForVersion(target: string, timeoutMs: number): Promise<boolean> {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    try {
+      const health = await getHealth();
+      if (health?.version && normalize(health.version) === target) return true;
+    } catch {
+      // Backend still restarting; keep polling.
     }
+    await new Promise((resolve) => setTimeout(resolve, 1000));
   }
-  return new Blob(chunks);
-}
-
-/** SHA-256 (hex) of a Blob via Web Crypto. */
-export async function sha256Hex(blob: Blob): Promise<string> {
-  const buffer = await blob.arrayBuffer();
-  const digest = await crypto.subtle.digest("SHA-256", buffer);
-  return Array.from(new Uint8Array(digest))
-    .map((byte) => byte.toString(16).padStart(2, "0"))
-    .join("");
-}
-
-/** A changelog is pending when a newer version was just installed but not seen. */
-export function pendingChangelogVersion(): string | null {
-  return getChangelogPending();
+  return false;
 }

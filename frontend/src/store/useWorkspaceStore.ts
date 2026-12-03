@@ -66,6 +66,12 @@ export interface TableDataTab extends TabBase {
   sort: TableSort[];
   page: number;
   pageSize: number;
+  /**
+   * Whether the filter builder panel is open for THIS tab. Persisted per tab so
+   * panel visibility never leaks between tabs (v0.6.4). Transient for other
+   * tab kinds.
+   */
+  filterOpen: boolean;
 }
 
 /** A read-only table structure tab (PRF-02). Binding only. */
@@ -138,7 +144,7 @@ export interface WorkspaceState {
   /** Update the browse state of one Table Data tab (tab-local; no other tab moves). */
   updateTableData: (
     id: string,
-    patch: Partial<Pick<TableDataTab, "filters" | "sort" | "page" | "pageSize">>,
+    patch: Partial<Pick<TableDataTab, "filters" | "sort" | "page" | "pageSize" | "filterOpen">>,
   ) => void;
   closeTab: (id: string) => void;
   /**
@@ -206,6 +212,7 @@ function newTableDataTab(
     sort: [],
     page: 1,
     pageSize: DEFAULT_TABLE_PAGE_SIZE,
+    filterOpen: false,
   };
 }
 

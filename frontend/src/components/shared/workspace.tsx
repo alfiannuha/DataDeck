@@ -37,9 +37,9 @@ export function Workspace() {
         {!activeTab ? (
           <WorkspaceEmptyState />
         ) : activeTab.kind === "table-data" ? (
-          <TableDataView />
+          <TableDataView key={activeTab.id} />
         ) : activeTab.kind === "table-structure" ? (
-          <TableStructurePanel />
+          <TableStructurePanel key={activeTab.id} />
         ) : (
           <EditorResultsSplit editor={<EditorPanel />} results={<ResultsPanel />} />
         )}

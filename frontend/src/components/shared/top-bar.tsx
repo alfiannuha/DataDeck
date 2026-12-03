@@ -67,6 +67,7 @@ export function TopBar() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const updateAvailable = useUpdateStore((state) => state.status === "available");
+  const latestVersion = useUpdateStore((state) => state.latest?.latest_version ?? null);
   const checkForUpdates = useUpdateStore((state) => state.check);
   const openUpdateDialog = useUpdateStore((state) => state.openDialog);
 
@@ -149,13 +150,13 @@ export function TopBar() {
           <Button
             variant="ghost"
             size="sm"
-            aria-label="New update available"
-            title="A new version of DataDeck is available"
+            aria-label={latestVersion ? `Update to ${latestVersion}` : "New update available"}
+            title={latestVersion ? `Update to ${latestVersion}` : "A new version is available"}
             data-testid="update-badge"
             onClick={openUpdateDialog}
           >
             <RefreshCw size={14} aria-hidden="true" />
-            Update
+            {latestVersion ? `Update to ${latestVersion}` : "Update"}
           </Button>
         )}
         {canInstall && (

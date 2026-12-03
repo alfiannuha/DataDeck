@@ -149,6 +149,7 @@ describe("TabsBar", () => {
           sort: [],
           page: 1,
           pageSize: 100,
+          filterOpen: false,
         },
       ],
       activeTabId: "td1",
