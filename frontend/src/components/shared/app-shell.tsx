@@ -6,11 +6,13 @@ import { useEffect, useRef } from "react";
 import { useOnline } from "@/hooks/use-online";
 import { useConnectionStore } from "@/store/useConnectionStore";
 import { useExecutionStore } from "@/store/useExecutionStore";
+import { useUpdateChecker } from "@/hooks/use-update-checker";
 
 import { OfflineBanner } from "./offline-banner";
 import { Sidebar } from "./sidebar";
 import { StatusBar } from "./status-bar";
 import { TopBar } from "./top-bar";
+import { UpdateDialog } from "./update-dialog";
 import { Workspace } from "./workspace";
 
 /**
@@ -30,6 +32,8 @@ export function AppShell() {
   const online = useOnline();
   const queryClient = useQueryClient();
   const wasOffline = useRef(false);
+
+  useUpdateChecker();
 
   useEffect(() => {
     if (previousConnectionId.current !== activeConnectionId) {
@@ -60,6 +64,7 @@ export function AppShell() {
         <Workspace />
       </div>
       <StatusBar />
+      <UpdateDialog />
     </div>
   );
 }

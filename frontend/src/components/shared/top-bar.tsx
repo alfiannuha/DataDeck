@@ -1,6 +1,6 @@
 "use client";
 
-import { Bookmark, Download, History, Menu, RefreshCw } from "lucide-react";
+import { Bookmark, Download, HelpCircle, History, Menu, RefreshCw } from "lucide-react";
 import { useState } from "react";
 
 import {
@@ -14,15 +14,23 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { BUILD_INFO } from "@/lib/build-info";
 import { useConnections } from "@/hooks/use-connections";
 import { usePwaInstall } from "@/hooks/use-pwa-install";
 import { activateUpdate } from "@/lib/pwa/service-worker";
 import { useConnectionStore } from "@/store/useConnectionStore";
 import { usePwaStore } from "@/store/usePwaStore";
+import { useUpdateStore } from "@/store/useUpdateStore";
 import { useWorkspaceStore } from "@/store/useWorkspaceStore";
 
 import { HistoryDialog } from "./history-dialog";
+import { ReportBugDialog } from "./report-bug-dialog";
 import { SavedQueriesDialog } from "./saved-queries-dialog";
 
 /**
@@ -53,6 +61,10 @@ export function TopBar() {
   const [historyOpen, setHistoryOpen] = useState(false);
   const [savedOpen, setSavedOpen] = useState(false);
   const [confirmUpdate, setConfirmUpdate] = useState(false);
+  const [reportOpen, setReportOpen] = useState(false);
+  const updateAvailable = useUpdateStore((state) => state.status === "available");
+  const checkForUpdates = useUpdateStore((state) => state.check);
+  const openUpdateDialog = useUpdateStore((state) => state.openDialog);
 
   function requestUpdate() {
     if (hasDirtyTabs) {
@@ -129,6 +141,19 @@ export function TopBar() {
             Update
           </Button>
         )}
+        {updateAvailable && (
+          <Button
+            variant="ghost"
+            size="sm"
+            aria-label="New update available"
+            title="A new version of DataDeck is available"
+            data-testid="update-badge"
+            onClick={openUpdateDialog}
+          >
+            <RefreshCw size={14} aria-hidden="true" />
+            Update
+          </Button>
+        )}
         {canInstall && (
           <Button
             variant="ghost"
@@ -158,10 +183,29 @@ export function TopBar() {
         >
           <History size={15} aria-hidden="true" />
         </Button>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button variant="ghost" size="icon" aria-label="Help" title="Help">
+              <HelpCircle size={15} aria-hidden="true" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuItem onSelect={() => void checkForUpdates({ manual: true })}>
+              Check for updates
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              data-testid="report-bug-menu-item"
+              onSelect={() => setReportOpen(true)}
+            >
+              Report a bug
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
       </div>
 
       <HistoryDialog open={historyOpen} onOpenChange={setHistoryOpen} />
       <SavedQueriesDialog open={savedOpen} onOpenChange={setSavedOpen} />
+      <ReportBugDialog open={reportOpen} onOpenChange={setReportOpen} />
 
       <AlertDialog open={confirmUpdate} onOpenChange={setConfirmUpdate}>
         <AlertDialogContent>

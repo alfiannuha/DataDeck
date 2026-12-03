@@ -3,6 +3,31 @@
 All notable changes to DataDeck are documented here. This project follows
 [Semantic Versioning](https://semver.org/).
 
+## [0.5.2] — 2026-12-03
+
+### Added
+- **In-app update check**: DataDeck queries the official GitHub Releases API on
+  launch and every six hours, compares versions with semantic versioning, and
+  selects the release asset that matches the user's OS and architecture (macOS
+  arm64 → `.dmg`, darwin amd64 / linux / windows → platform archives).
+- **Update notification + download**: shows current/latest version and release
+  notes, streams the download with byte progress, and verifies the SHA-256
+  checksum from the release's `SHA256SUMS` / `checksums.txt` before completing.
+  A checksum mismatch aborts without touching the installed app.
+- **Remind Me Later**: stores the version and a one-day reminder window locally
+  so it survives restarts and never nags more than once per day.
+- **Report a bug**: a Help-menu entry opens the official GitHub New Issue page
+  with a prefilled title and structured description (version, OS, architecture,
+  channel). No credentials, keys, tokens, connection strings, or table data are
+  ever included; the user still presses Create on GitHub.
+
+### Notes
+- The updater verifies the download but does **not** replace its own running
+  executable in place; after verification it opens the official release page to
+  finish. Updater state lives in `localStorage`, never in the connection
+  metadata database, so user data, credentials, and encryption keys are
+  untouched.
+
 ## [0.4.2] — 2026-11-26
 
 ### Fixed
