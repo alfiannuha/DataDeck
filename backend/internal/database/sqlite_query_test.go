@@ -149,3 +149,30 @@ func TestSQLiteQueryExecution(t *testing.T) {
 		}
 	})
 }
+
+func TestEncodeSQLiteValueTemporalText(t *testing.T) {
+	// SQLite stores date/time as TEXT; preserve the exact stored value.
+	cases := map[string]string{
+		"2026-12-03":            "2026-12-03",
+		"2026-12-03 14:30:00":   "2026-12-03 14:30:00",
+		"08:00:00":              "08:00:00",
+		"08:00:00.123456":       "08:00:00.123456",
+	}
+	for input, want := range cases {
+		if got := encodeSQLiteValue("TEXT", input); got != want {
+			t.Errorf("encodeSQLiteValue(TEXT, %q) = %v, want %q", input, got, want)
+		}
+	}
+}
+
+func TestEncodeSQLiteValueIntegersAndBlob(t *testing.T) {
+	if got := encodeSQLiteValue("INTEGER", int64(9007199254740992)); got != "9007199254740992" {
+		t.Errorf("large int = %v, want string", got)
+	}
+	if got := encodeSQLiteValue("INTEGER", int64(42)); got != int64(42) {
+		t.Errorf("small int = %v, want number", got)
+	}
+	if got, ok := encodeSQLiteValue("BLOB", []byte{0xff, 0x00}).(string); !ok {
+		t.Errorf("blob = %T, want base64 string", got)
+	}
+}

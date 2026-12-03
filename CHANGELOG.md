@@ -3,6 +3,29 @@
 All notable changes to DataDeck are documented here. This project follows
 [Semantic Versioning](https://semver.org/).
 
+## [0.6.3] — 2026-12-03
+
+### Fixed
+- **TIME / TIME WITHOUT TIME ZONE** columns no longer display the driver's
+  internal representation (e.g. `{48000000000 true}`). PostgreSQL `time`/`timetz`
+  values are formatted as `HH:MM:SS` with fractional seconds preserved and **no
+  timezone conversion**.
+- MySQL `TIME` values render as clock time; `DATE`/`DATETIME`/`TIMESTAMP` keep
+  their stored values without locale/timezone shifting. SQLite date/time TEXT is
+  passed through verbatim.
+
+### Added
+- **JSON Viewer**: click a JSON/JSONB cell (or a JSON-looking object/array in a
+  text column) to open a read-only, syntax-highlighted, pretty-printed dialog with
+  Compact toggle, Copy JSON, and a graceful raw-value fallback for invalid JSON.
+  JSON cells show a compact one-line preview with a `{}` affordance.
+
+### Technical
+- New shared value helpers (`isJsonType`, `jsonViewerValue`, `jsonPreview`,
+  `formatPGTime`) and theme-aware syntax tokens exposed as Tailwind colors.
+- Tests: PostgreSQL TIME (unit + real-PostgreSQL integration), MySQL temporal,
+  SQLite temporal/binary, JSON classification and viewer.
+
 ## [0.6.2] — 2026-12-03
 
 ### Added

@@ -179,6 +179,10 @@ func encodeMySQLValue(typeName string, value any) any {
 		}
 		return mysqlToString(value)
 	case "TIME":
+		if tv, ok := value.(time.Time); ok {
+			// Defensive: TIME has no date/timezone; keep the clock value only.
+			return formatClockTime(tv.Hour(), tv.Minute(), tv.Second(), tv.Nanosecond())
+		}
 		return mysqlToString(value)
 	case "BINARY", "VARBINARY", "TINYBLOB", "BLOB", "MEDIUMBLOB", "LONGBLOB", "GEOMETRY":
 		if b, ok := value.([]byte); ok {

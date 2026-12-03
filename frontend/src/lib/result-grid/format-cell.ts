@@ -27,6 +27,53 @@ export function isNumericType(dataType: string | undefined): boolean {
   return NUMERIC_TYPES.has(base);
 }
 
+/** True when the column's declared type is JSON/JSONB (PostgreSQL/MySQL). */
+export function isJsonType(dataType: string | undefined): boolean {
+  const base = (dataType ?? "").toLowerCase().trim().split(/[ (]/)[0];
+  return base === "json" || base === "jsonb";
+}
+
+const JSON_CONTAINER = /^[[{]/;
+
+/**
+ * Classify a cell as JSON for the viewer. A value is viewable JSON when either
+ * the column type is JSON/JSONB, or the string/object content parses as JSON
+ * and looks like an object/array. Scalars (plain numbers, text) are not treated
+ * as JSON to avoid misclassifying ordinary values.
+ */
+export function jsonViewerValue(value: unknown): {
+  isJson: boolean;
+  parsed: unknown;
+  raw: string;
+} {
+  if (isNullValue(value)) return { isJson: false, parsed: null, raw: "" };
+  if (typeof value === "object") {
+    const raw =
+      jsonCache.get(value as object) ?? JSON.stringify(value);
+    jsonCache.set(value as object, raw);
+    return { isJson: true, parsed: value, raw };
+  }
+  if (typeof value === "string") {
+    const trimmed = value.trim();
+    if (JSON_CONTAINER.test(trimmed)) {
+      try {
+        return { isJson: true, parsed: JSON.parse(trimmed), raw: value };
+      } catch {
+        return { isJson: false, parsed: null, raw: value };
+      }
+    }
+  }
+  return { isJson: false, parsed: null, raw: rawCellValue(value) };
+}
+
+/** Compact one-line preview for a JSON cell (truncation is display-only). */
+export function jsonPreview(value: unknown, maxLength = 120): string {
+  const text = typeof value === "string" ? value : formatCellValue(value);
+  const compact = text.replace(/\s+/g, " ");
+  return compact.length > maxLength ? `${compact.slice(0, maxLength - 1)}…` : compact;
+}
+
+
 /** Display text for a cell. NULL renders as an explicit marker. */
 export function formatCellValue(value: unknown): string {
   if (isNullValue(value)) return "NULL";

@@ -3,7 +3,10 @@ import { describe, expect, it } from "vitest";
 import {
   formatCellValue,
   isNullValue,
+  isJsonType,
   isNumericType,
+  jsonPreview,
+  jsonViewerValue,
   rawCellValue,
 } from "./format-cell";
 
@@ -57,5 +60,39 @@ describe("rawCellValue", () => {
 
   it("keeps JSON structure", () => {
     expect(rawCellValue({ a: 1 })).toBe('{"a":1}');
+  });
+});
+
+describe("JSON classification", () => {
+  it("detects JSON column types", () => {
+    expect(isJsonType("json")).toBe(true);
+    expect(isJsonType("JSONB")).toBe(true);
+    expect(isJsonType("varchar")).toBe(false);
+    expect(isJsonType(undefined)).toBe(false);
+  });
+
+  it("classifies objects and JSON strings as viewable", () => {
+    expect(jsonViewerValue({ a: 1 }).isJson).toBe(true);
+    expect(jsonViewerValue("[1,2,3]").isJson).toBe(true);
+    expect(jsonViewerValue('{"x":true}').isJson).toBe(true);
+  });
+
+  it("does not treat plain scalars as JSON", () => {
+    expect(jsonViewerValue("hello").isJson).toBe(false);
+    expect(jsonViewerValue(42).isJson).toBe(false);
+    expect(jsonViewerValue(null).isJson).toBe(false);
+  });
+
+  it("keeps invalid JSON-looking strings as non-JSON with raw preserved", () => {
+    const result = jsonViewerValue("{not valid");
+    expect(result.isJson).toBe(false);
+    expect(result.raw).toBe("{not valid");
+  });
+
+  it("produces a compact preview with ellipsis", () => {
+    const long = { a: "x".repeat(200) };
+    const preview = jsonPreview(long, 40);
+    expect(preview.length).toBeLessThanOrEqual(40);
+    expect(preview.endsWith("…")).toBe(true);
   });
 });

@@ -159,6 +159,15 @@
   --color-selection: var(--selection);
   --color-focus-ring: var(--focus-ring);
 
+  /* SQL / JSON syntax highlighting */
+  --color-syntax-keyword: var(--syntax-keyword);
+  --color-syntax-string: var(--syntax-string);
+  --color-syntax-number: var(--syntax-number);
+  --color-syntax-comment: var(--syntax-comment);
+  --color-syntax-operator: var(--syntax-operator);
+  --color-syntax-type: var(--syntax-type);
+  --color-syntax-variable: var(--syntax-variable);
+
   /* Radii */
   --radius-sm: 4px;
   --radius-md: 6px;

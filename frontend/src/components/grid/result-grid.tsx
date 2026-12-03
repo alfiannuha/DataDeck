@@ -6,7 +6,7 @@ import {
   type ColumnDef,
 } from "@tanstack/react-table";
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { ArrowDown, ArrowUp, ArrowUpDown, Check, X } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpDown, Braces, Check, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 
 import {
@@ -17,10 +17,14 @@ import {
 import { copyText } from "@/lib/clipboard";
 import {
   formatCellValue,
+  isJsonType,
   isNullValue,
   isNumericType,
+  jsonPreview,
+  jsonViewerValue,
   rawCellValue,
 } from "@/lib/result-grid/format-cell";
+import { JsonViewerDialog, type JsonViewerPayload } from "@/components/shared/json-viewer-dialog";
 import {
   buildRowDraft,
   columnCategory,
@@ -192,6 +196,7 @@ export function ResultGrid({
   const [saveError, setSaveError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const savingRef = useRef(false);
+  const [jsonPayload, setJsonPayload] = useState<JsonViewerPayload | null>(null);
 
   const editingRow =
     edit && editingIndex != null ? rows[editingIndex] : undefined;
@@ -747,6 +752,18 @@ export function ResultGrid({
                         value={row?.[dataIndex]}
                         readOnly={isEditing}
                         numeric={isNumericType(result.columns?.[dataIndex]?.type)}
+                        json={
+                          isJsonType(result.columns?.[dataIndex]?.type) ||
+                          jsonViewerValue(row?.[dataIndex]).isJson
+                        }
+                        onOpenJson={() => {
+                          const classification = jsonViewerValue(row?.[dataIndex]);
+                          setJsonPayload({
+                            value: classification.parsed,
+                            raw: classification.raw,
+                            label: result.columns?.[dataIndex]?.name,
+                          });
+                        }}
                       />
                     );
                   })}
@@ -776,6 +793,13 @@ export function ResultGrid({
           {addRow.error}
         </div>
       ) : null}
+
+      <JsonViewerDialog
+        payload={jsonPayload}
+        onOpenChange={(open) => {
+          if (!open) setJsonPayload(null);
+        }}
+      />
     </div>
   );
 }
@@ -897,17 +921,25 @@ function ResultCell({
   value,
   readOnly,
   numeric,
+  json,
+  onOpenJson,
 }: {
   value: unknown;
   readOnly?: boolean;
   numeric?: boolean;
+  json?: boolean;
+  onOpenJson?: () => void;
 }) {
   const [copied, setCopied] = useState(false);
   const nullValue = isNullValue(value);
-  const text = formatCellValue(value);
+  const text = json ? jsonPreview(value) : formatCellValue(value);
 
-  function copy() {
+  function activate() {
     if (readOnly) return;
+    if (json && onOpenJson) {
+      onOpenJson();
+      return;
+    }
     void copyText(rawCellValue(value)).then((ok) => {
       if (ok) {
         setCopied(true);
@@ -916,27 +948,43 @@ function ResultCell({
     });
   }
 
+  const title = json
+    ? `${formatCellValue(value)}`
+    : text.length <= 200
+      ? text
+      : undefined;
+
   return (
     <div
       role="gridcell"
       tabIndex={readOnly ? -1 : 0}
-      onClick={copy}
+      onClick={activate}
       onKeyDown={(event) => {
         if (event.key === "Enter" || event.key === " ") {
           event.preventDefault();
-          copy();
+          activate();
         }
       }}
-      title={text.length <= 200 ? text : undefined}
+      title={title}
       className={cn(
-        "flex items-center overflow-hidden whitespace-nowrap border-r border-border px-2 text-xs text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-focus-ring)]",
+        "flex items-center gap-1 overflow-hidden whitespace-nowrap border-r border-border px-2 text-xs text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-focus-ring)]",
         numeric && "justify-end tabular-nums",
         nullValue && "italic text-subtle-foreground",
         copied && "bg-accent/20",
+        json && !nullValue && "cursor-pointer font-mono",
         readOnly && "cursor-default opacity-70",
       )}
     >
-      <span className="truncate">{copied ? "Copied" : text}</span>
+      {copied ? (
+        <span className="truncate">Copied</span>
+      ) : (
+        <>
+          <span className="truncate">{text}</span>
+          {json && !nullValue ? (
+            <Braces size={11} aria-hidden="true" className="shrink-0 text-subtle-foreground" />
+          ) : null}
+        </>
+      )}
     </div>
   );
 }

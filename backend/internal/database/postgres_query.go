@@ -223,29 +223,14 @@ func encodeValue(typeName string, value any) any {
 		if t, ok := value.(time.Time); ok {
 			return t.Format("2006-01-02")
 		}
+	case "time", "timetz":
+		return formatPGTime(value)
 	case "timestamp", "timestamptz":
 		if t, ok := value.(time.Time); ok {
 			return t.Format(time.RFC3339Nano)
 		}
 	}
 	return defaultEncode(value)
-}
-
-// formatInteger serializes 64-bit integers as strings to preserve precision
-// beyond JavaScript's 53-bit safe integer range (PRD §11.4).
-func formatInteger(value any) any {
-	switch n := value.(type) {
-	case int64:
-		return strconv.FormatInt(n, 10)
-	case int32:
-		return strconv.FormatInt(int64(n), 10)
-	case int16:
-		return strconv.FormatInt(int64(n), 10)
-	case int:
-		return strconv.Itoa(n)
-	default:
-		return fmt.Sprintf("%v", value)
-	}
 }
 
 func formatNumeric(value any) any {
@@ -267,6 +252,65 @@ func formatNumeric(value any) any {
 	default:
 		return fmt.Sprintf("%v", value)
 	}
+}
+
+// formatInteger serializes 64-bit integers as strings to preserve precision
+// beyond JavaScript's 53-bit safe integer range (PRD §11.4).
+func formatInteger(value any) any {
+	switch n := value.(type) {
+	case int64:
+		return strconv.FormatInt(n, 10)
+	case int32:
+		return strconv.FormatInt(int64(n), 10)
+	case int16:
+		return strconv.FormatInt(int64(n), 10)
+	case int:
+		return strconv.Itoa(n)
+	default:
+		return fmt.Sprintf("%v", value)
+	}
+}
+
+// formatPGTime renders a PostgreSQL TIME / TIME WITH TIME ZONE without applying
+// any timezone conversion. pgx decodes `time` as pgtype.Time (microseconds since
+// midnight) and `timetz` similarly with an optional offset; we format the stored
+// clock value verbatim as HH:MM:SS with fractional seconds only when present.
+func formatPGTime(value any) any {
+	switch v := value.(type) {
+	case pgtype.Time:
+		if !v.Valid {
+			return nil
+		}
+		return formatMicrosecondsOfDay(v.Microseconds)
+	case time.Time:
+		// Some codecs/tests provide time.Time; keep the wall-clock fields only.
+		return formatClockTime(v.Hour(), v.Minute(), v.Second(), v.Nanosecond())
+	default:
+		return fmt.Sprintf("%v", value)
+	}
+}
+
+// formatMicrosecondsOfDay formats microseconds-since-midnight as HH:MM:SS with
+// trimmed fractional seconds (never a timezone adjustment).
+func formatMicrosecondsOfDay(micros int64) string {
+	if micros < 0 {
+		micros = 0
+	}
+	hours := micros / 3_600_000_000
+	micros %= 3_600_000_000
+	minutes := micros / 60_000_000
+	micros %= 60_000_000
+	seconds := micros / 1_000_000
+	nanos := (micros % 1_000_000) * 1_000
+	return formatClockTime(int(hours), int(minutes), int(seconds), int(nanos))
+}
+
+func formatClockTime(hour, minute, second, nanos int) string {
+	if nanos == 0 {
+		return fmt.Sprintf("%02d:%02d:%02d", hour, minute, second)
+	}
+	fraction := strings.TrimRight(fmt.Sprintf("%09d", nanos), "0")
+	return fmt.Sprintf("%02d:%02d:%02d.%s", hour, minute, second, fraction)
 }
 
 func formatUUID(value any) any {

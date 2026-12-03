@@ -127,3 +127,42 @@ func TestResultBufferTruncates(t *testing.T) {
 		t.Errorf("size = %d exceeds max = %d", buffer.size, buffer.max)
 	}
 }
+
+func TestEncodeValuePGTime(t *testing.T) {
+	cases := []struct {
+		name  string
+		value pgtype.Time
+		want  any
+	}{
+		{"08:00:00", pgtype.Time{Microseconds: 8 * 3600 * 1_000_000, Valid: true}, "08:00:00"},
+		{"00:00:00", pgtype.Time{Microseconds: 0, Valid: true}, "00:00:00"},
+		{"23:59:59", pgtype.Time{Microseconds: (23*3600 + 59*60 + 59) * 1_000_000, Valid: true}, "23:59:59"},
+		{"fractional", pgtype.Time{Microseconds: 8*3600*1_000_000 + 123456, Valid: true}, "08:00:00.123456"},
+		{"24:00:00", pgtype.Time{Microseconds: 24 * 3600 * 1_000_000, Valid: true}, "24:00:00"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := encodeValue("time", tc.value); got != tc.want {
+				t.Errorf("time = %v, want %v", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestEncodeValuePGTimeNull(t *testing.T) {
+	if got := encodeValue("time", pgtype.Time{Valid: false}); got != nil {
+		t.Errorf("invalid time = %v, want nil", got)
+	}
+	if got := encodeValue("time", nil); got != nil {
+		t.Errorf("nil time = %v, want nil", got)
+	}
+}
+
+func TestEncodeValuePGTimeNoCube(t *testing.T) {
+	// Regression: the internal driver representation {microseconds valid} must
+	// never leak into the API payload.
+	got := encodeValue("time", pgtype.Time{Microseconds: 48000000000, Valid: true})
+	if s, ok := got.(string); !ok || s != "13:20:00" {
+		t.Errorf("internal representation leaked: got %#v", got)
+	}
+}
