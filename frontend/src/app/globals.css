@@ -26,6 +26,9 @@
   --border: #e4e4e7;
   --border-strong: #d4d4d8;
 
+  /* Neutral inline surface (chips, progress tracks) */
+  --muted: #f1f1f3;
+
   /* Text */
   --foreground: #18181b;
   --muted-foreground: #52525b;
@@ -75,6 +78,9 @@
   /* Borders */
   --border: #27272a;
   --border-strong: #3f3f46;
+
+  /* Neutral inline surface (chips, progress tracks) */
+  --muted: #27272a;
 
   /* Text */
   --foreground: #fafafa;
@@ -130,6 +136,7 @@
   --color-foreground: var(--foreground);
   --color-muted-foreground: var(--muted-foreground);
   --color-subtle-foreground: var(--subtle-foreground);
+  --color-muted: var(--muted);
 
   /* Primary / accent */
   --color-primary: var(--primary);

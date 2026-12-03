@@ -1,5 +1,7 @@
 "use client";
 
+import { Bug, ExternalLink } from "lucide-react";
+
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -33,7 +35,10 @@ export function ReportBugDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent aria-labelledby="report-bug-title" data-testid="report-bug-dialog">
         <DialogHeader>
-          <DialogTitle id="report-bug-title">Report a Bug</DialogTitle>
+          <div className="flex items-center gap-2">
+            <Bug size={18} className="text-primary" aria-hidden="true" />
+            <DialogTitle id="report-bug-title">Report a Bug</DialogTitle>
+          </div>
           <DialogDescription>
             Found something that doesn’t work as expected?
           </DialogDescription>
@@ -41,7 +46,8 @@ export function ReportBugDialog({
 
         <div className="flex flex-col gap-2 text-xs text-muted-foreground">
           <p>
-            You will be redirected to the official DataDeck GitHub Issues page.
+            You will be redirected to the official DataDeck GitHub Issues page in
+            your browser.
           </p>
           <p>
             The issue title and description will be prepared automatically from
@@ -56,6 +62,7 @@ export function ReportBugDialog({
             Cancel
           </Button>
           <Button data-testid="report-bug-now" onClick={report}>
+            <ExternalLink size={14} aria-hidden="true" />
             Report Now
           </Button>
         </DialogFooter>

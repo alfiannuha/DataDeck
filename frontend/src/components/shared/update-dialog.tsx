@@ -1,9 +1,18 @@
 "use client";
 
+import {
+  AlertCircle,
+  ArrowDownToLine,
+  CheckCircle2,
+  Loader2,
+  ShieldCheck,
+  Sparkles,
+} from "lucide-react";
+
 import { useUpdateStore } from "@/store/useUpdateStore";
 import { BUILD_INFO } from "@/lib/build-info";
 import { releasePageUrl } from "@/lib/app-config";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
@@ -39,19 +48,37 @@ export function UpdateDialog() {
       ? Math.min(100, Math.round((progress.received / progress.total) * 100))
       : null;
 
+  const statusIcon =
+    status === "ready" ? (
+      <CheckCircle2 size={18} className="text-success" aria-hidden="true" />
+    ) : status === "error" ? (
+      <AlertCircle size={18} className="text-destructive" aria-hidden="true" />
+    ) : status === "downloading" ? (
+      <ArrowDownToLine size={18} className="text-info" aria-hidden="true" />
+    ) : status === "verifying" ? (
+      <ShieldCheck size={18} className="text-info" aria-hidden="true" />
+    ) : upToDate ? (
+      <CheckCircle2 size={18} className="text-success" aria-hidden="true" />
+    ) : (
+      <Sparkles size={18} className="text-primary" aria-hidden="true" />
+    );
+
   return (
     <Dialog open={open} onOpenChange={(next) => (next ? openDialog() : closeDialog())}>
       <DialogContent aria-labelledby="update-title" data-testid="update-dialog">
         <DialogHeader>
-          <DialogTitle id="update-title">
-            {status === "ready"
-              ? "Update Verified"
-              : status === "error"
-                ? "Update Failed"
-                : upToDate
-                  ? "You’re Up to Date"
-                  : "New Update Available!"}
-          </DialogTitle>
+          <div className="flex items-center gap-2">
+            {statusIcon}
+            <DialogTitle id="update-title">
+              {status === "ready"
+                ? "Update Verified"
+                : status === "error"
+                  ? "Update Failed"
+                  : upToDate
+                    ? "You’re Up to Date"
+                    : "New Update Available!"}
+            </DialogTitle>
+          </div>
           <DialogDescription>
             {status === "ready"
               ? "The download was verified. Open the release page to finish installing the new version."
@@ -98,7 +125,8 @@ export function UpdateDialog() {
         )}
 
         {status === "verifying" && (
-          <p className="text-xs text-muted-foreground" role="status" aria-live="polite">
+          <p className="flex items-center gap-1.5 text-xs text-muted-foreground" role="status" aria-live="polite">
+            <Loader2 size={12} className="animate-spin" aria-hidden="true" />
             Checking the SHA-256 checksum before continuing…
           </p>
         )}
@@ -139,7 +167,7 @@ export function UpdateDialog() {
                   target="_blank"
                   rel="noopener noreferrer"
                   data-testid="update-open-release"
-                  className="inline-flex h-9 items-center justify-center rounded-md bg-accent px-4 text-sm font-medium text-accent-foreground transition-colors hover:bg-accent-hover"
+                  className={buttonVariants({ variant: "default", size: "default" })}
                 >
                   Open Release Page
                 </a>
