@@ -16,6 +16,20 @@ existing tabs — including those with unsaved SQL — are never overwritten.
 - Results appear in the virtualized grid below the editor.
 - Executions are recorded in **Query History**.
 
+## Keyboard shortcuts
+
+Open **Help → Keyboard shortcuts** in the app for the full reference. Highlights:
+
+| Action | Shortcut |
+| --- | --- |
+| Run selection / current statement | Cmd/Ctrl+Enter |
+| Save query | Cmd/Ctrl+S |
+| Save / cancel an inline row edit | Enter / Esc |
+| Copy the focused cell | Enter or Space |
+| Open a context menu | Shift+F10 or the Menu key |
+| Resize the results panel (focused divider) | Arrow Up / Arrow Down |
+| Skip to the main content | Tab (from page load) |
+
 > **Raw SQL is powerful and can modify or delete data.** DataDeck does not make
 > arbitrary SQL reversible. Review statements before running them, and prefer
 > read-only credentials for exploration (see [least privilege](../security/security-guide.md#least-privilege)).

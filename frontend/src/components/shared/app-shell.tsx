@@ -58,6 +58,12 @@ export function AppShell() {
 
   return (
     <div className="flex h-dvh w-full flex-col overflow-hidden bg-background text-foreground">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:absolute focus:left-3 focus:top-3 focus:z-[70] focus:rounded-md focus:border focus:border-border focus:bg-panel-raised focus:px-3 focus:py-1.5 focus:text-sm focus:text-foreground focus:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-focus-ring)]"
+      >
+        Skip to main content
+      </a>
       <TopBar />
       <OfflineBanner />
       <div className="flex min-h-0 flex-1">

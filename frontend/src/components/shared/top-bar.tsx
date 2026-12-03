@@ -30,6 +30,7 @@ import { useUpdateStore } from "@/store/useUpdateStore";
 import { useWorkspaceStore } from "@/store/useWorkspaceStore";
 
 import { HistoryDialog } from "./history-dialog";
+import { KeyboardShortcutsDialog } from "./keyboard-shortcuts-dialog";
 import { ReportBugDialog } from "./report-bug-dialog";
 import { SavedQueriesDialog } from "./saved-queries-dialog";
 import { SettingsDialog } from "./settings-dialog";
@@ -64,6 +65,7 @@ export function TopBar() {
   const [confirmUpdate, setConfirmUpdate] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const updateAvailable = useUpdateStore((state) => state.status === "available");
   const checkForUpdates = useUpdateStore((state) => state.check);
   const openUpdateDialog = useUpdateStore((state) => state.openDialog);
@@ -206,6 +208,12 @@ export function TopBar() {
               Check for updates
             </DropdownMenuItem>
             <DropdownMenuItem
+              data-testid="shortcuts-menu-item"
+              onSelect={() => setShortcutsOpen(true)}
+            >
+              Keyboard shortcuts
+            </DropdownMenuItem>
+            <DropdownMenuItem
               data-testid="report-bug-menu-item"
               onSelect={() => setReportOpen(true)}
             >
@@ -219,6 +227,7 @@ export function TopBar() {
       <SavedQueriesDialog open={savedOpen} onOpenChange={setSavedOpen} />
       <ReportBugDialog open={reportOpen} onOpenChange={setReportOpen} />
       <SettingsDialog open={settingsOpen} onOpenChange={setSettingsOpen} />
+      <KeyboardShortcutsDialog open={shortcutsOpen} onOpenChange={setShortcutsOpen} />
 
       <AlertDialog open={confirmUpdate} onOpenChange={setConfirmUpdate}>
         <AlertDialogContent>

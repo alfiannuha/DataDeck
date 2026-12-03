@@ -63,6 +63,13 @@ describe("AppShell", () => {
     expect(screen.getByRole("contentinfo")).toBeInTheDocument();
   });
 
+  it("provides a skip-to-content link targeting the main region", () => {
+    renderWithProviders(<AppShell />);
+    const skip = screen.getByRole("link", { name: "Skip to main content" });
+    expect(skip).toHaveAttribute("href", "#main-content");
+    expect(document.getElementById("main-content")).toHaveAttribute("tabindex", "-1");
+  });
+
   it("collapses and restores the sidebar from an accessible toggle", () => {
     renderWithProviders(<AppShell />);
 
