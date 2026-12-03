@@ -153,10 +153,10 @@ func TestSQLiteQueryExecution(t *testing.T) {
 func TestEncodeSQLiteValueTemporalText(t *testing.T) {
 	// SQLite stores date/time as TEXT; preserve the exact stored value.
 	cases := map[string]string{
-		"2026-12-03":            "2026-12-03",
-		"2026-12-03 14:30:00":   "2026-12-03 14:30:00",
-		"08:00:00":              "08:00:00",
-		"08:00:00.123456":       "08:00:00.123456",
+		"2026-12-03":          "2026-12-03",
+		"2026-12-03 14:30:00": "2026-12-03 14:30:00",
+		"08:00:00":            "08:00:00",
+		"08:00:00.123456":     "08:00:00.123456",
 	}
 	for input, want := range cases {
 		if got := encodeSQLiteValue("TEXT", input); got != want {
