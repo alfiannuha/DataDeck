@@ -3,6 +3,22 @@
 All notable changes to DataDeck are documented here. This project follows
 [Semantic Versioning](https://semver.org/).
 
+## [0.6.5] — 2026-12-04
+
+### Fixed
+- **Application-wide interaction lock after closing the Keyboard Shortcuts
+  dialog.** Opening a Dialog from a modal dropdown menu item left
+  `body { pointer-events: none }` behind: the Radix menu's
+  `react-remove-scroll` body lock raced with the Dialog's own lock during the
+  menu→dialog handoff, so the whole app stopped responding to clicks. The shared
+  `DropdownMenu` primitive is now **non-modal** (the app shell never scrolls the
+  page, so behavior is unchanged), eliminating the competing lock. This also
+  fixes the same lock for the menu-triggered **Report a Bug** dialog and any
+  future menu→dialog flow.
+- Verified with real browser clicks: after closing (Done, Escape, overlay, and
+  repeatedly), `body.pointer-events` returns to `auto` and controls work. Added
+  an E2E regression suite (`e2e/dialog-interaction.spec.ts`).
+
 ## [0.6.4] — 2026-12-04
 
 ### Fixed
