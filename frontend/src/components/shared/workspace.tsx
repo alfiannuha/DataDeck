@@ -1,4 +1,5 @@
 import { EditorPanel } from "./editor-panel";
+import { EditorResultsSplit } from "./editor-results-split";
 import { ExportDialog } from "./export-dialog";
 import { ImportDialog } from "./import-dialog";
 import { DatabaseScriptDialogs } from "./database-script-dialogs";
@@ -36,10 +37,7 @@ export function Workspace() {
         ) : activeTab.kind === "table-structure" ? (
           <TableStructurePanel />
         ) : (
-          <>
-            <EditorPanel />
-            <ResultsPanel />
-          </>
+          <EditorResultsSplit editor={<EditorPanel />} results={<ResultsPanel />} />
         )}
       </div>
       <ExportDialog />

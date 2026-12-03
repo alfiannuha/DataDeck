@@ -65,7 +65,7 @@ export function ResultsPanel() {
   return (
     <section
       aria-label="Query results"
-      className="flex min-h-0 flex-1 flex-col overflow-hidden border-t border-border"
+      className="flex h-full min-h-0 flex-col overflow-hidden"
     >
       <div className="flex h-8 shrink-0 items-center justify-between border-b border-border bg-panel px-3">
         <span className="text-xs font-medium uppercase tracking-wide text-subtle-foreground">
