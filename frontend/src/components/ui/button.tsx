@@ -15,6 +15,8 @@ const buttonVariants = cva(
           "text-muted-foreground hover:bg-panel-raised hover:text-foreground",
         destructive:
           "bg-destructive text-destructive-foreground hover:opacity-90",
+        "outline-destructive":
+          "border border-destructive/40 bg-transparent text-destructive hover:bg-destructive/10",
       },
       size: {
         default: "h-9 px-4 py-2",

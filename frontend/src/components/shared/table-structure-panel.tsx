@@ -163,11 +163,12 @@ export function TableStructurePanel() {
           </div>
         ) : data ? (
           <div className="flex flex-col gap-4">
-            <StructureSection title="Columns" empty="No columns.">
+            <StructureSection title="Columns">
               <StructureTable
                 testId="table-structure-columns"
                 headers={["Name", "Type", "Nullable", "Default", "Insert", "Update", "Actions"]}
                 rows={data.columns ?? []}
+                empty="No columns."
                 renderRow={(column) => (
                   <>
                     <Cell>
@@ -181,10 +182,10 @@ export function TableStructurePanel() {
                     <Cell>
                       {column.normalized_type || column.database_type}
                     </Cell>
-                    <Cell>{column.nullable ? "yes" : "no"}</Cell>
+                    <Cell><FlagCell value={column.nullable} /></Cell>
                     <Cell className="font-mono">{column.default ?? "—"}</Cell>
-                    <Cell>{column.insertable ? "yes" : "no"}</Cell>
-                    <Cell>{column.updatable ? "yes" : "no"}</Cell>
+                    <Cell><FlagCell value={column.insertable} /></Cell>
+                    <Cell><FlagCell value={column.updatable} /></Cell>
                     <Cell>
                       <div className="flex gap-1">
                         {data.structure_capabilities?.alter_column ? (
@@ -199,9 +200,8 @@ export function TableStructurePanel() {
                         ) : null}
                         {data.structure_capabilities?.drop_column ? (
                           <Button
-                            variant="outline"
+                            variant="outline-destructive"
                             size="sm"
-                            className="text-destructive"
                             data-testid={`structure-drop-column-${column.name}`}
                             onClick={() =>
                               setDialog({ kind: "drop_column", column: column.name ?? "" })
@@ -217,27 +217,32 @@ export function TableStructurePanel() {
               />
             </StructureSection>
 
-            <StructureSection title="Primary key" empty="No primary key.">
-              {data.primary_key ? (
+            <StructureSection title="Primary key">
+              {data.primary_key && (data.primary_key.columns ?? []).length > 0 ? (
                 <p data-testid="table-structure-pk" className="text-xs text-foreground">
                   {data.primary_key.name ? `${data.primary_key.name}: ` : ""}
                   {(data.primary_key.columns ?? []).join(", ")}
                 </p>
-              ) : null}
+              ) : (
+                <p className="text-xs text-muted-foreground" data-testid="table-structure-pk-empty">
+                  No primary key.
+                </p>
+              )}
             </StructureSection>
 
-            <StructureSection title="Indexes" empty="No indexes.">
+            <StructureSection title="Indexes">
               <StructureTable
                 testId="table-structure-indexes"
                 headers={["Name", "Unique", "Primary", "Method", "Partial", "Columns", "Actions"]}
                 rows={data.indexes ?? []}
+                empty="No indexes."
                 renderRow={(index) => (
                   <>
                     <Cell>{index.name}</Cell>
-                    <Cell>{index.unique ? "yes" : "no"}</Cell>
-                    <Cell>{index.primary ? "yes" : "no"}</Cell>
+                    <Cell><FlagCell value={index.unique} /></Cell>
+                    <Cell><FlagCell value={index.primary} /></Cell>
                     <Cell>{index.method || "—"}</Cell>
-                    <Cell>{index.partial ? "yes" : "no"}</Cell>
+                    <Cell><FlagCell value={index.partial} /></Cell>
                     <Cell>
                       {(index.columns ?? []).map((column, i) => (
                         <span key={i} className="mr-1 inline-block rounded bg-muted px-1 font-mono text-xs">
@@ -248,9 +253,8 @@ export function TableStructurePanel() {
                     <Cell>
                       {data.structure_capabilities?.drop_index && !index.primary ? (
                         <Button
-                          variant="outline"
+                          variant="outline-destructive"
                           size="sm"
-                          className="text-destructive"
                             data-testid={`structure-drop-index-${index.name}`}
                           onClick={() => setDialog({ kind: "drop_index", index: index.name ?? "" })}
                         >
@@ -263,11 +267,12 @@ export function TableStructurePanel() {
               />
             </StructureSection>
 
-            <StructureSection title="Constraints" empty="No constraints.">
+            <StructureSection title="Constraints">
               <StructureTable
                 testId="table-structure-constraints"
                 headers={["Name", "Type", "Columns", "Definition", "Actions"]}
                 rows={data.constraints ?? []}
+                empty="No constraints."
                 renderRow={(constraint) => (
                   <>
                     <Cell>{constraint.name}</Cell>
@@ -277,9 +282,8 @@ export function TableStructurePanel() {
                     <Cell>
                       {data.structure_capabilities?.drop_constraint ? (
                         <Button
-                          variant="outline"
+                          variant="outline-destructive"
                           size="sm"
-                          className="text-destructive"
                             data-testid={`structure-drop-constraint-${constraint.name}`}
                           onClick={() =>
                             setDialog({
@@ -298,11 +302,12 @@ export function TableStructurePanel() {
               />
             </StructureSection>
 
-            <StructureSection title="Foreign keys" empty="No foreign keys.">
+            <StructureSection title="Foreign keys">
               <StructureTable
                 testId="table-structure-foreign-keys"
                 headers={["Name", "Columns", "References", "On update", "On delete", "Actions"]}
                 rows={data.foreign_keys ?? []}
+                empty="No foreign keys."
                 renderRow={(fk) => (
                   <>
                     <Cell>{fk.name}</Cell>
@@ -318,9 +323,8 @@ export function TableStructurePanel() {
                     <Cell>
                       {data.structure_capabilities?.drop_constraint ? (
                         <Button
-                          variant="outline"
+                          variant="outline-destructive"
                           size="sm"
-                          className="text-destructive"
                             data-testid={`structure-drop-fk-${fk.name}`}
                           onClick={() =>
                             setDialog({
@@ -359,11 +363,9 @@ export function TableStructurePanel() {
 
 function StructureSection({
   title,
-  empty,
   children,
 }: {
   title: string;
-  empty: string;
   children?: React.ReactNode;
 }) {
   return (
@@ -371,7 +373,7 @@ function StructureSection({
       <h2 className="border-b border-border px-3 py-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
         {title}
       </h2>
-      <div className="p-3">{children ?? <p className="text-xs text-muted-foreground">{empty}</p>}</div>
+      <div className="p-3">{children}</div>
     </section>
   );
 }
@@ -380,14 +382,22 @@ function StructureTable<T>({
   testId,
   headers,
   rows,
+  empty,
   renderRow,
 }: {
   testId: string;
   headers: string[];
   rows: T[];
+  empty: string;
   renderRow: (row: T) => React.ReactNode;
 }) {
-  if (rows.length === 0) return null;
+  if (rows.length === 0) {
+    return (
+      <p className="text-xs text-muted-foreground" data-testid={`${testId}-empty`}>
+        {empty}
+      </p>
+    );
+  }
   return (
     <table
       data-testid={testId}
@@ -426,4 +436,19 @@ function Cell({
   className?: string;
 }) {
   return <td className={`px-2 py-1 text-foreground ${className ?? ""}`}>{children}</td>;
+}
+
+/** Boolean structure flag with a semantic dot + text (not color-only). */
+function FlagCell({ value }: { value?: boolean }) {
+  return (
+    <span className="inline-flex items-center gap-1.5">
+      <span
+        aria-hidden="true"
+        className={`h-1.5 w-1.5 rounded-full ${value ? "bg-success" : "bg-border-strong"}`}
+      />
+      <span className={value ? "text-foreground" : "text-muted-foreground"}>
+        {value ? "yes" : "no"}
+      </span>
+    </span>
+  );
 }
