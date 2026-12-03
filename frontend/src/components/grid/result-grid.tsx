@@ -18,6 +18,7 @@ import { copyText } from "@/lib/clipboard";
 import {
   formatCellValue,
   isNullValue,
+  isNumericType,
   rawCellValue,
 } from "@/lib/result-grid/format-cell";
 import {
@@ -364,7 +365,7 @@ export function ResultGrid({
           className="sticky top-0 z-10 grid border-b border-border bg-panel"
           style={{ gridTemplateColumns }}
         >
-          {headers.map((header) => {
+          {headers.map((header, headerIndex) => {
             if (header.id === "__select") {
               return (
                 <div
@@ -394,6 +395,9 @@ export function ResultGrid({
               );
             }
             const label = String(header.column.columnDef.header);
+            const numeric = isNumericType(
+              result.columns?.[headerIndex - prefixCount]?.type,
+            );
             const sortable = Boolean(onSortColumn);
             const active = sortable && sortColumn === label;
             const ariaSort = !sortable
@@ -408,7 +412,10 @@ export function ResultGrid({
                 key={header.id}
                 role="columnheader"
                 aria-sort={ariaSort}
-                className="relative flex items-center border-r border-border px-2 py-1.5 text-xs font-medium text-muted-foreground"
+                className={cn(
+                  "relative flex items-center border-r border-border px-2 py-1.5 text-xs font-medium text-muted-foreground",
+                  numeric && "justify-end",
+                )}
                 style={{ width: header.getSize() }}
               >
                 {sortable ? (
@@ -416,7 +423,10 @@ export function ResultGrid({
                     type="button"
                     aria-label={`Sort by ${label}`}
                     onClick={() => onSortColumn?.(label)}
-                    className="group flex min-w-0 cursor-pointer items-center gap-1 rounded text-left hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-focus-ring)]"
+                    className={cn(
+                      "group flex min-w-0 cursor-pointer items-center gap-1 rounded hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-focus-ring)]",
+                      numeric ? "text-right" : "text-left",
+                    )}
                   >
                     <span className="truncate">{label}</span>
                     {active ? (
@@ -736,6 +746,7 @@ export function ResultGrid({
                         key={header.id}
                         value={row?.[dataIndex]}
                         readOnly={isEditing}
+                        numeric={isNumericType(result.columns?.[dataIndex]?.type)}
                       />
                     );
                   })}
@@ -882,7 +893,15 @@ function InlineEditor({
   );
 }
 
-function ResultCell({ value, readOnly }: { value: unknown; readOnly?: boolean }) {
+function ResultCell({
+  value,
+  readOnly,
+  numeric,
+}: {
+  value: unknown;
+  readOnly?: boolean;
+  numeric?: boolean;
+}) {
   const [copied, setCopied] = useState(false);
   const nullValue = isNullValue(value);
   const text = formatCellValue(value);
@@ -911,6 +930,7 @@ function ResultCell({ value, readOnly }: { value: unknown; readOnly?: boolean })
       title={text.length <= 200 ? text : undefined}
       className={cn(
         "flex items-center overflow-hidden whitespace-nowrap border-r border-border px-2 text-xs text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-focus-ring)]",
+        numeric && "justify-end tabular-nums",
         nullValue && "italic text-subtle-foreground",
         copied && "bg-accent/20",
         readOnly && "cursor-default opacity-70",

@@ -14,6 +14,19 @@ export function isNullValue(value: unknown): boolean {
   return value === null || value === undefined;
 }
 
+const NUMERIC_TYPES = new Set([
+  "smallint", "integer", "int", "int2", "int4", "int8", "bigint",
+  "serial", "bigserial", "smallserial", "mediumint", "tinyint",
+  "decimal", "numeric", "real", "double", "double precision", "float",
+  "float4", "float8", "money",
+]);
+
+/** True for integer/decimal/numeric column types (right-aligned for scanning). */
+export function isNumericType(dataType: string | undefined): boolean {
+  const base = (dataType ?? "").toLowerCase().trim().split(/[ (]/)[0];
+  return NUMERIC_TYPES.has(base);
+}
+
 /** Display text for a cell. NULL renders as an explicit marker. */
 export function formatCellValue(value: unknown): string {
   if (isNullValue(value)) return "NULL";

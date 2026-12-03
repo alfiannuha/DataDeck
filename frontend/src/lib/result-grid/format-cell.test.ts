@@ -3,8 +3,22 @@ import { describe, expect, it } from "vitest";
 import {
   formatCellValue,
   isNullValue,
+  isNumericType,
   rawCellValue,
 } from "./format-cell";
+
+describe("isNumericType", () => {
+  it("recognizes integer and decimal types (case/space tolerant)", () => {
+    for (const t of ["integer", "BIGINT", "numeric(10,2)", "decimal", "double precision", "real"]) {
+      expect(isNumericType(t)).toBe(true);
+    }
+  });
+  it("rejects non-numeric types", () => {
+    for (const t of ["text", "varchar(255)", "timestamp", "bool", "uuid", undefined, ""]) {
+      expect(isNumericType(t)).toBe(false);
+    }
+  });
+});
 
 describe("formatCellValue", () => {
   it("renders NULL explicitly", () => {

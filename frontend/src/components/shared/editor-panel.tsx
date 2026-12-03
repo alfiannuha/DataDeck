@@ -331,14 +331,16 @@ export function EditorPanel() {
             <Save size={13} aria-hidden="true" />
           </Button>
           <Button
-            variant="ghost"
-            size="icon"
+            variant="default"
+            size="sm"
             aria-label="Run query"
             title="Run query (Cmd/Ctrl+Enter)"
             onClick={runCurrent}
             disabled={!canRun}
+            className="h-7 gap-1 px-2.5"
           >
-            <Play size={13} aria-hidden="true" />
+            <Play size={12} aria-hidden="true" />
+            Run
           </Button>
         </div>
       </div>
