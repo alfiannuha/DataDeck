@@ -465,7 +465,7 @@ export function SchemaExplorer({
           {notice && (
             <span
               role={notice.kind === "error" ? "alert" : "status"}
-              className={notice.kind === "error" ? "text-xs text-destructive" : "text-xs text-emerald-400"}
+              className={notice.kind === "error" ? "text-xs text-destructive" : "text-xs text-success"}
             >
               {notice.text}
             </span>
@@ -540,7 +540,7 @@ export function SchemaExplorer({
           <p className="px-1 text-xs text-muted-foreground">No schema objects found.</p>
         )}
         {!online && serverLevel && (
-          <p className="px-1 pt-1 text-xs text-amber-400">
+          <p className="px-1 pt-1 text-xs text-warning">
             Offline: database discovery is unavailable.
           </p>
         )}

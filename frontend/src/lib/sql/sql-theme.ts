@@ -3,50 +3,48 @@ import { EditorView } from "@codemirror/view";
 import { tags } from "@lezer/highlight";
 
 /**
- * Dark editor theme wired to the DataDeck design tokens (CSS variables), so the
- * editor follows the same palette as the rest of the workspace.
+ * Editor chrome and syntax highlighting wired to DataDeck design tokens (CSS
+ * variables). All colors resolve from the active theme, so a single theme
+ * definition follows Light and Dark without rebuilding the editor.
  */
-export const dataDeckEditorTheme = EditorView.theme(
-  {
-    "&": {
-      height: "100%",
-      backgroundColor: "var(--color-editor-surface)",
-      color: "var(--color-foreground)",
-    },
-    ".cm-scroller": { fontFamily: "var(--font-mono, monospace)", fontSize: "13px" },
-    ".cm-content": { caretColor: "var(--color-accent)" },
-    ".cm-gutters": {
-      backgroundColor: "var(--color-editor-surface)",
-      color: "var(--color-subtle-foreground)",
-      border: "none",
-    },
-    ".cm-activeLine": { backgroundColor: "rgba(255, 255, 255, 0.03)" },
-    ".cm-activeLineGutter": { backgroundColor: "rgba(255, 255, 255, 0.03)" },
-    "&.cm-focused": { outline: "none" },
-    "&.cm-focused .cm-selectionBackground, .cm-selectionBackground, .cm-content ::selection":
-      { backgroundColor: "rgba(59, 130, 246, 0.35) !important" },
-    ".cm-cursor, .cm-dropCursor": { borderLeftColor: "var(--color-accent)" },
-    ".cm-tooltip": {
-      backgroundColor: "var(--color-panel-raised)",
-      border: "1px solid var(--color-border)",
-      color: "var(--color-foreground)",
-    },
-    ".cm-tooltip-autocomplete ul li[aria-selected]": {
-      backgroundColor: "var(--color-accent)",
-      color: "var(--color-accent-foreground)",
-    },
+export const dataDeckEditorTheme = EditorView.theme({
+  "&": {
+    height: "100%",
+    backgroundColor: "var(--editor-surface)",
+    color: "var(--foreground)",
   },
-  { dark: true },
-);
+  ".cm-scroller": { fontFamily: "var(--font-mono, monospace)", fontSize: "13px" },
+  ".cm-content": { caretColor: "var(--primary)" },
+  ".cm-gutters": {
+    backgroundColor: "var(--editor-surface)",
+    color: "var(--subtle-foreground)",
+    border: "none",
+  },
+  ".cm-activeLine": { backgroundColor: "var(--hover)" },
+  ".cm-activeLineGutter": { backgroundColor: "var(--hover)" },
+  "&.cm-focused": { outline: "none" },
+  "&.cm-focused .cm-selectionBackground, .cm-selectionBackground, .cm-content ::selection":
+    { backgroundColor: "var(--selection) !important" },
+  ".cm-cursor, .cm-dropCursor": { borderLeftColor: "var(--primary)" },
+  ".cm-tooltip": {
+    backgroundColor: "var(--panel-raised)",
+    border: "1px solid var(--border)",
+    color: "var(--foreground)",
+  },
+  ".cm-tooltip-autocomplete ul li[aria-selected]": {
+    backgroundColor: "var(--primary)",
+    color: "var(--primary-foreground)",
+  },
+});
 
 export const dataDeckHighlightStyle = HighlightStyle.define([
-  { tag: tags.keyword, color: "#7dd3fc" },
-  { tag: tags.string, color: "#86efac" },
-  { tag: [tags.number, tags.bool, tags.null], color: "#fca5a5" },
-  { tag: tags.comment, color: "#71717a", fontStyle: "italic" },
-  { tag: tags.operator, color: "#c4b5fd" },
-  { tag: [tags.typeName, tags.className], color: "#fcd34d" },
-  { tag: [tags.variableName, tags.propertyName], color: "#e4e4e7" },
+  { tag: tags.keyword, color: "var(--syntax-keyword)" },
+  { tag: tags.string, color: "var(--syntax-string)" },
+  { tag: [tags.number, tags.bool, tags.null], color: "var(--syntax-number)" },
+  { tag: tags.comment, color: "var(--syntax-comment)", fontStyle: "italic" },
+  { tag: tags.operator, color: "var(--syntax-operator)" },
+  { tag: [tags.typeName, tags.className], color: "var(--syntax-type)" },
+  { tag: [tags.variableName, tags.propertyName], color: "var(--syntax-variable)" },
 ]);
 
 export const dataDeckSyntaxHighlighting = syntaxHighlighting(

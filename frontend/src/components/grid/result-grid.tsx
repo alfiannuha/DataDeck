@@ -478,7 +478,7 @@ export function ResultGrid({
                       data-testid="inline-add-save"
                       disabled={addRow.saving}
                       onClick={saveAddRow}
-                      className="rounded p-0.5 text-emerald-500 hover:bg-accent disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-focus-ring)]"
+                      className="rounded p-0.5 text-success hover:bg-accent disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-focus-ring)]"
                     >
                       <Check size={13} aria-hidden="true" />
                     </button>
@@ -672,7 +672,7 @@ export function ResultGrid({
                                 data-testid="inline-save"
                                 disabled={saving || !dirty}
                                 onClick={() => void saveEditing()}
-                                className="rounded p-0.5 text-emerald-500 hover:bg-accent disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-focus-ring)]"
+                                className="rounded p-0.5 text-success hover:bg-accent disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-focus-ring)]"
                               >
                                 <Check size={13} aria-hidden="true" />
                               </button>

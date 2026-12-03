@@ -1,4 +1,6 @@
 import { ServiceWorkerRegistration } from "@/components/shared/service-worker-registration";
+import { ThemeProvider } from "@/components/shared/theme-provider";
+import { THEME_BOOTSTRAP_SCRIPT } from "@/lib/theme";
 
 import { AppProviders } from "./providers";
 import {
@@ -14,9 +16,17 @@ export default function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
+      <head>
+        <script
+          dangerouslySetInnerHTML={{ __html: THEME_BOOTSTRAP_SCRIPT }}
+        />
+      </head>
       <body>
-        <AppProviders>{children}</AppProviders>
+        <AppProviders>
+          <ThemeProvider />
+          {children}
+        </AppProviders>
         <ServiceWorkerRegistration />
       </body>
     </html>

@@ -462,7 +462,7 @@ export function NewConnectionModal({
 
           <div className="col-span-2 min-h-5 text-xs" role="status" aria-live="polite">
             {!online && (
-              <span className="text-amber-400">
+              <span className="text-warning">
                 Backend unavailable — reconnect to test or save a connection.
               </span>
             )}
@@ -470,7 +470,7 @@ export function NewConnectionModal({
               <span className="text-muted-foreground">Testing connection…</span>
             )}
             {online && test.status === "success" && (
-              <span className="text-emerald-400">{test.message}</span>
+              <span className="text-success">{test.message}</span>
             )}
             {online && test.status === "failure" && (
               <span className="text-destructive">{test.message}</span>

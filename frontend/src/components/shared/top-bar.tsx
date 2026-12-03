@@ -1,6 +1,6 @@
 "use client";
 
-import { Bookmark, Download, HelpCircle, History, Menu, RefreshCw } from "lucide-react";
+import { Bookmark, Download, HelpCircle, History, Menu, RefreshCw, Settings } from "lucide-react";
 import { useState } from "react";
 
 import {
@@ -32,6 +32,7 @@ import { useWorkspaceStore } from "@/store/useWorkspaceStore";
 import { HistoryDialog } from "./history-dialog";
 import { ReportBugDialog } from "./report-bug-dialog";
 import { SavedQueriesDialog } from "./saved-queries-dialog";
+import { SettingsDialog } from "./settings-dialog";
 
 /**
  * Top bar / connection context. Owns the sidebar toggle and the query history
@@ -62,6 +63,7 @@ export function TopBar() {
   const [savedOpen, setSavedOpen] = useState(false);
   const [confirmUpdate, setConfirmUpdate] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const updateAvailable = useUpdateStore((state) => state.status === "available");
   const checkForUpdates = useUpdateStore((state) => state.check);
   const openUpdateDialog = useUpdateStore((state) => state.openDialog);
@@ -183,6 +185,16 @@ export function TopBar() {
         >
           <History size={15} aria-hidden="true" />
         </Button>
+        <Button
+          variant="ghost"
+          size="icon"
+          aria-label="Settings"
+          title="Settings"
+          data-testid="settings-button"
+          onClick={() => setSettingsOpen(true)}
+        >
+          <Settings size={15} aria-hidden="true" />
+        </Button>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button variant="ghost" size="icon" aria-label="Help" title="Help">
@@ -206,6 +218,7 @@ export function TopBar() {
       <HistoryDialog open={historyOpen} onOpenChange={setHistoryOpen} />
       <SavedQueriesDialog open={savedOpen} onOpenChange={setSavedOpen} />
       <ReportBugDialog open={reportOpen} onOpenChange={setReportOpen} />
+      <SettingsDialog open={settingsOpen} onOpenChange={setSettingsOpen} />
 
       <AlertDialog open={confirmUpdate} onOpenChange={setConfirmUpdate}>
         <AlertDialogContent>

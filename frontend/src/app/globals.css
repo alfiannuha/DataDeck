@@ -1,40 +1,156 @@
 @import "tailwindcss";
 
 /*
- * DataDeck design tokens (dark-mode first).
+ * DataDeck design tokens (theme-aware).
  *
- * Declared with Tailwind v4's @theme so they become utilities such as
- * bg-background, bg-panel, border-border, text-muted-foreground, bg-accent.
- * Components should reference these tokens instead of arbitrary values.
+ * Semantic tokens are declared as plain CSS custom properties for Light
+ * (`:root`) and overridden for Dark (`.dark`). `@theme inline` maps them to
+ * Tailwind utilities (bg-background, text-muted-foreground, border-border, …),
+ * so components reference semantic tokens — never raw hex — and follow the
+ * active theme automatically.
+ *
+ * The `.dark` class is set on <html> by the theme bootstrap script before
+ * hydration (no flash) and updated at runtime by the theme store.
  */
-@theme {
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
   /* Surfaces */
-  --color-background: #09090b;
-  --color-panel: #101013;
-  --color-panel-raised: #18181b;
-  --color-editor-surface: #0b0b0d;
-  --color-result-surface: #0e0e11;
+  --background: #f6f6f7;
+  --panel: #ffffff;
+  --panel-raised: #ffffff;
+  --editor-surface: #ffffff;
+  --result-surface: #ffffff;
 
   /* Borders */
-  --color-border: #27272a;
-  --color-border-strong: #3f3f46;
+  --border: #e4e4e7;
+  --border-strong: #d4d4d8;
 
   /* Text */
-  --color-foreground: #fafafa;
-  --color-muted-foreground: #a1a1aa;
-  --color-subtle-foreground: #71717a;
+  --foreground: #18181b;
+  --muted-foreground: #52525b;
+  --subtle-foreground: #71717a;
 
-  /* Accent */
-  --color-accent: #2563eb;
-  --color-accent-hover: #3b82f6;
-  --color-accent-foreground: #eff6ff;
+  /* Primary / accent action */
+  --primary: #2563eb;
+  --primary-hover: #1d4ed8;
+  --primary-foreground: #ffffff;
+  --accent: #2563eb;
+  --accent-hover: #1d4ed8;
+  --accent-foreground: #ffffff;
 
-  /* Destructive */
-  --color-destructive: #dc2626;
-  --color-destructive-foreground: #fef2f2;
+  /* Status */
+  --success: #15803d;
+  --warning: #b45309;
+  --info: #1d4ed8;
+  --destructive: #dc2626;
+  --destructive-foreground: #ffffff;
 
-  /* Focus */
-  --color-focus-ring: #3b82f6;
+  /* Interaction */
+  --hover: rgba(0, 0, 0, 0.04);
+  --active: rgba(0, 0, 0, 0.08);
+  --selection: rgba(37, 99, 235, 0.16);
+  --focus-ring: #2563eb;
+
+  /* SQL syntax highlighting */
+  --syntax-keyword: #0369a1;
+  --syntax-string: #15803d;
+  --syntax-number: #b91c1c;
+  --syntax-comment: #71717a;
+  --syntax-operator: #6d28d9;
+  --syntax-type: #a16207;
+  --syntax-variable: #3f3f46;
+
+  color-scheme: light;
+}
+
+.dark {
+  /* Surfaces */
+  --background: #09090b;
+  --panel: #101013;
+  --panel-raised: #18181b;
+  --editor-surface: #0b0b0d;
+  --result-surface: #0e0e11;
+
+  /* Borders */
+  --border: #27272a;
+  --border-strong: #3f3f46;
+
+  /* Text */
+  --foreground: #fafafa;
+  --muted-foreground: #a1a1aa;
+  --subtle-foreground: #71717a;
+
+  /* Primary / accent action */
+  --primary: #2563eb;
+  --primary-hover: #3b82f6;
+  --primary-foreground: #eff6ff;
+  --accent: #2563eb;
+  --accent-hover: #3b82f6;
+  --accent-foreground: #eff6ff;
+
+  /* Status */
+  --success: #34d399;
+  --warning: #fbbf24;
+  --info: #60a5fa;
+  --destructive: #dc2626;
+  --destructive-foreground: #fef2f2;
+
+  /* Interaction */
+  --hover: rgba(255, 255, 255, 0.04);
+  --active: rgba(255, 255, 255, 0.08);
+  --selection: rgba(59, 130, 246, 0.35);
+  --focus-ring: #3b82f6;
+
+  /* SQL syntax highlighting */
+  --syntax-keyword: #7dd3fc;
+  --syntax-string: #86efac;
+  --syntax-number: #fca5a5;
+  --syntax-comment: #71717a;
+  --syntax-operator: #c4b5fd;
+  --syntax-type: #fcd34d;
+  --syntax-variable: #e4e4e7;
+
+  color-scheme: dark;
+}
+
+@theme inline {
+  /* Surfaces */
+  --color-background: var(--background);
+  --color-panel: var(--panel);
+  --color-panel-raised: var(--panel-raised);
+  --color-editor-surface: var(--editor-surface);
+  --color-result-surface: var(--result-surface);
+
+  /* Borders */
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+
+  /* Text */
+  --color-foreground: var(--foreground);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-subtle-foreground: var(--subtle-foreground);
+
+  /* Primary / accent */
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-foreground: var(--accent-foreground);
+
+  /* Status */
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-info: var(--info);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+
+  /* Interaction */
+  --color-hover: var(--hover);
+  --color-active: var(--active);
+  --color-selection: var(--selection);
+  --color-focus-ring: var(--focus-ring);
 
   /* Radii */
   --radius-sm: 4px;
@@ -48,23 +164,28 @@
 }
 
 @layer base {
-  :root {
-    color-scheme: dark;
-  }
-
   html,
   body {
     height: 100%;
   }
 
   body {
-    background-color: var(--color-background);
-    color: var(--color-foreground);
+    background-color: var(--background);
+    color: var(--foreground);
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
   }
 
   * {
-    border-color: var(--color-border);
+    border-color: var(--border);
+  }
+
+  /* Limit theme transitions to color properties only — never layout/transform. */
+  html.theme-transition,
+  html.theme-transition * {
+    transition:
+      background-color 120ms ease,
+      border-color 120ms ease,
+      color 120ms ease;
   }
 }

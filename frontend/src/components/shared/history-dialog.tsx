@@ -136,7 +136,7 @@ export function HistoryDialog({
                       <CheckCircle2
                         size={11}
                         aria-hidden="true"
-                        className="shrink-0 text-emerald-400"
+                        className="shrink-0 text-success"
                       />
                     ) : (
                       <AlertTriangle
@@ -148,7 +148,7 @@ export function HistoryDialog({
                     <span
                       className={
                         entry.status === "SUCCESS"
-                          ? "text-emerald-400"
+                          ? "text-success"
                           : "text-destructive"
                       }
                     >

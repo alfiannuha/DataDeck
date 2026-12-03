@@ -65,7 +65,7 @@ export function StatusBar() {
         </span>
         {result?.truncated ? (
           <span
-            className="shrink-0 text-amber-400"
+            className="shrink-0 text-warning"
             title="Only part of the result is available because of the 50 MB safety limit."
           >
             Partial result (50 MB limit)

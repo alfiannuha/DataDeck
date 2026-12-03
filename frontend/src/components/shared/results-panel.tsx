@@ -81,7 +81,7 @@ export function ResultsPanel() {
           {feedback && (
             <span
               role="status"
-              className="text-xs text-emerald-400"
+              className="text-xs text-success"
             >
               {feedback}
             </span>

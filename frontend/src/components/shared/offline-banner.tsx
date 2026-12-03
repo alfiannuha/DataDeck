@@ -17,7 +17,7 @@ export function OfflineBanner() {
     <div
       role="status"
       aria-live="polite"
-      className="flex shrink-0 items-center gap-2 border-b border-border bg-amber-500/10 px-3 py-1.5 text-xs text-amber-400"
+      className="flex shrink-0 items-center gap-2 border-b border-border bg-warning/10 px-3 py-1.5 text-xs text-warning"
     >
       <WifiOff size={12} aria-hidden="true" className="shrink-0" />
       <span className="truncate">
