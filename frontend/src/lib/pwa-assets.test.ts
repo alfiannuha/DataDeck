@@ -73,9 +73,12 @@ describe("Next application metadata", () => {
     expect(iconUrls).toContain("/icons/icon-512x512.png");
   });
 
-  it("sets a standalone theme color", () => {
-    expect(viewport.themeColor).toBe("#09090b");
-    expect(viewport.colorScheme).toBe("dark");
+  it("sets theme-aware standalone theme colors", () => {
+    expect(viewport.themeColor).toEqual([
+      { media: "(prefers-color-scheme: light)", color: "#f6f6f7" },
+      { media: "(prefers-color-scheme: dark)", color: "#09090b" },
+    ]);
+    expect(viewport.colorScheme).toBe("light dark");
   });
 });
 
