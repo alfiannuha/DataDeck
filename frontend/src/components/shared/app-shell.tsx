@@ -11,6 +11,7 @@ import { useUpdateChecker } from "@/hooks/use-update-checker";
 import { OfflineBanner } from "./offline-banner";
 import { Sidebar } from "./sidebar";
 import { StatusBar } from "./status-bar";
+import { ToastViewport } from "./toast-viewport";
 import { TopBar } from "./top-bar";
 import { UpdateDialog } from "./update-dialog";
 import { Workspace } from "./workspace";
@@ -65,6 +66,7 @@ export function AppShell() {
       </div>
       <StatusBar />
       <UpdateDialog />
+      <ToastViewport />
     </div>
   );
 }

@@ -16,6 +16,7 @@ import { useConnections } from "@/hooks/use-connections";
 import { useQueryHistory } from "@/hooks/use-query-execution";
 import { ApiClientError } from "@/lib/api-client";
 import { copyText } from "@/lib/clipboard";
+import { toast } from "@/store/useToastStore";
 import { useExecutionStore } from "@/store/useExecutionStore";
 import { useWorkspaceStore } from "@/store/useWorkspaceStore";
 import type { QueryHistoryRecord } from "@/types/api";
@@ -188,7 +189,11 @@ export function HistoryDialog({
                       variant="ghost"
                       size="icon"
                       aria-label="Copy SQL"
-                      onClick={() => void copyText(entry.sql_text ?? "")}
+                      onClick={async () => {
+                        const ok = await copyText(entry.sql_text ?? "");
+                        if (ok) toast.success("SQL copied to clipboard");
+                        else toast.error("Copy failed — clipboard unavailable");
+                      }}
                     >
                       <Copy size={12} aria-hidden="true" />
                     </Button>
