@@ -3,6 +3,38 @@
 All notable changes to DataDeck are documented here. This project follows
 [Semantic Versioning](https://semver.org/).
 
+## [0.6.2] — 2026-12-03
+
+### Added
+- **Theme system**: Light, Dark, and **System** (default). Separate preference
+  (`system`/`light`/`dark`) from the resolved theme, follow OS appearance live,
+  persist the choice locally, and apply the theme before hydration to avoid a
+  flash. New **Settings → Appearance** with a segmented selector.
+- **Centralized design tokens**: Light (`:root`) and Dark (`.dark`) semantic
+  colors mapped through Tailwind, including success/warning/info, selection,
+  hover/active, focus ring, and SQL syntax tokens. The SQL editor and syntax
+  highlighting now follow the active theme.
+- **Resizable editor/results split** with a persisted height (drag or arrow keys;
+  double-click resets).
+- **Global toast layer** for cross-cutting feedback (success/error/info,
+  auto-dismiss, capped stack); wired to Query History "Copy SQL".
+- **Keyboard Shortcuts** dialog in the Help menu; **skip-to-content** link.
+- **Numeric/comma data browser alignment** (right-aligned `tabular-nums` for
+  numeric columns) and a labeled primary **Run** action.
+
+### Changed
+- Destructive schema actions use a dedicated `outline-destructive` style; empty
+  structure sections now show their message; boolean flags use a semantic dot +
+  text (not color-only).
+- Update/Report Bug dialogs gained status icons; added the missing `--muted`
+  token; PWA `themeColor` is light/dark aware and the crash screen follows the OS.
+- Dialogs are responsive (edge gutters and vertical scroll on small viewports).
+
+### Fixed
+- Table structure empty sections rendered blank instead of their "none" message.
+- `bg-muted` surfaces (progress track, chips) were transparent due to a missing
+  token.
+
 ## [0.5.2] — 2026-12-03
 
 ### Added
