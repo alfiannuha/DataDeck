@@ -63,14 +63,13 @@ describe("Next application metadata", () => {
     expect(apple?.capable).toBe(true);
   });
 
-  it("references the same icon set", () => {
+  it("references the primary (black-blue-accent) icon set", () => {
     const iconsField = metadata.icons as { icon?: unknown[] } | undefined;
     const icons = (iconsField?.icon ?? []) as (string | { url: string | URL })[];
     const iconUrls = icons.map((icon) =>
       typeof icon === "string" ? icon : String(icon.url),
     );
-    expect(iconUrls).toContain("/icons/icon-192x192.png");
-    expect(iconUrls).toContain("/icons/icon-512x512.png");
+    expect(iconUrls.some((u) => u.includes("/icons/black-blue-accent/"))).toBe(true);
   });
 
   it("sets theme-aware standalone theme colors", () => {

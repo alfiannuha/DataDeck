@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+<defs><linearGradient id="bg" x1="0" y1="0" x2="512" y2="512" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#2a2a2e"/><stop offset="0.45" stop-color="#101012"/><stop offset="1" stop-color="#000000"/></linearGradient></defs>
+<rect width="512" height="512" rx="112" fill="url(#bg)"/>
+<g transform="translate(256 256) scale(1) translate(-256 -256)"><g transform="translate(0 3)">
+<rect x="106" y="302" width="300" height="34" fill="#3f3f46"/><ellipse cx="256" cy="336" rx="150" ry="58" fill="#3f3f46"/><ellipse cx="256" cy="302" rx="150" ry="58" fill="#52525b"/>
+<rect x="106" y="236" width="300" height="34" fill="#71717a"/><ellipse cx="256" cy="270" rx="150" ry="58" fill="#71717a"/><ellipse cx="256" cy="236" rx="150" ry="58" fill="#a1a1aa"/>
+<rect x="106" y="170" width="300" height="34" fill="#d4d4d8"/><ellipse cx="256" cy="204" rx="150" ry="58" fill="#d4d4d8"/><ellipse cx="256" cy="170" rx="150" ry="58" fill="#fafafa"/>
+<g fill="none" stroke="#2563eb" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"><polyline points="228,150 254,170 228,190"/><line x1="272" y1="190" x2="304" y2="190"/></g>
+</g></g>
+</svg>

@@ -1,5 +1,6 @@
 import { ServiceWorkerRegistration } from "@/components/shared/service-worker-registration";
 import { ThemeProvider } from "@/components/shared/theme-provider";
+import { IconProvider } from "@/components/shared/icon-provider";
 import { THEME_BOOTSTRAP_SCRIPT } from "@/lib/theme";
 
 import { AppProviders } from "./providers";
@@ -25,6 +26,7 @@ export default function RootLayout({
       <body>
         <AppProviders>
           <ThemeProvider />
+          <IconProvider />
           {children}
         </AppProviders>
         <ServiceWorkerRegistration />

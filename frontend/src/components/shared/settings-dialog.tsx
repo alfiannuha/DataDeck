@@ -11,6 +11,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { ThemeSelector } from "./theme-selector";
+import { IconSelector } from "./icon-selector";
 
 /**
  * Application settings (PRF v0.6.2). Currently hosts Appearance (theme) and an
@@ -46,6 +47,17 @@ export function SettingsDialog({
             </p>
           </div>
           <ThemeSelector />
+        </section>
+
+        <section className="flex flex-col gap-3 border-b border-border py-4">
+          <div>
+            <h3 className="text-sm font-semibold text-foreground">App icon</h3>
+            <p className="mt-0.5 text-xs text-muted-foreground">
+              Choose the icon shown in your browser tab and when saving DataDeck
+              as an app.
+            </p>
+          </div>
+          <IconSelector />
         </section>
 
         <section className="flex flex-col gap-1 pt-4">

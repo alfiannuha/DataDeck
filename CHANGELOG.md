@@ -3,6 +3,21 @@
 All notable changes to DataDeck are documented here. This project follows
 [Semantic Versioning](https://semver.org/).
 
+## [0.6.6] — 2026-12-04
+
+### Added
+- **App icon picker in Settings.** Choose between icon sets with a live preview;
+  the selection persists and updates the browser-tab favicon and apple-touch icon
+  immediately. Primary is **black-blue-accent**, secondary is **black**.
+- The picker renders dynamically from a central `APP_ICONS` catalog
+  (`src/lib/app-icon.ts`), so adding a new directory under `public/icons/<id>/`
+  (with one catalog entry) makes it appear in Settings automatically alongside a
+  preview.
+
+### Changed
+- Default PWA manifest and document metadata now use the primary
+  black-blue-accent icon set (including a maskable variant).
+
 ## [0.6.5] — 2026-12-04
 
 ### Fixed
