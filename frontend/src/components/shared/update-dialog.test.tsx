@@ -40,6 +40,20 @@ describe("UpdateDialog", () => {
     expect(now).toHaveTextContent("Update to v0.6.4");
   });
 
+  it("renders release notes as formatted markdown, not raw source", () => {
+    resetStore({
+      status: "available",
+      latest: { ...release, release_notes: "### Fixed\n\n- No more `{48000000000 true}`" },
+    });
+    renderWithProviders(<UpdateDialog />);
+    // Heading + list item are rendered as elements.
+    expect(screen.getByRole("heading", { name: "Fixed" })).toBeInTheDocument();
+    expect(screen.getByText(/No more/)).toBeInTheDocument();
+    // The literal markdown markers must not appear as visible text.
+    expect(screen.queryByText(/### Fixed/)).not.toBeInTheDocument();
+    expect(screen.getByText("{48000000000 true}").tagName).toBe("CODE");
+  });
+
   it("shows an up-to-date message", () => {
     resetStore({ status: "idle", latest: null });
     renderWithProviders(<UpdateDialog />);

@@ -12,6 +12,7 @@ import { useUpdateStore } from "@/store/useUpdateStore";
 import { BUILD_INFO } from "@/lib/build-info";
 import { releasePageUrl } from "@/lib/app-config";
 import { Button } from "@/components/ui/button";
+import { Markdown } from "@/components/shared/markdown";
 import {
   Dialog,
   DialogContent,
@@ -124,9 +125,9 @@ export function UpdateDialog() {
         )}
 
         {(status === "available" || upToDate) && latest?.release_notes ? (
-          <div className="max-h-56 overflow-auto rounded border border-border bg-muted/40 p-3 text-xs text-muted-foreground">
-            <p className="mb-1 font-medium text-foreground">What’s New</p>
-            <pre className="whitespace-pre-wrap font-sans">{latest.release_notes}</pre>
+          <div className="max-h-56 overflow-auto rounded border border-border bg-muted/40 p-3">
+            <p className="mb-1 text-xs font-medium text-foreground">What’s New</p>
+            <Markdown source={latest.release_notes} />
           </div>
         ) : null}
 

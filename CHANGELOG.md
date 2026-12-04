@@ -3,6 +3,16 @@
 All notable changes to DataDeck are documented here. This project follows
 [Semantic Versioning](https://semver.org/).
 
+## [0.6.7] — 2026-12-04
+
+### Fixed
+- **Update dialog release notes now render as formatted Markdown** instead of
+  showing raw `##`/`**`/list markers. The check-for-update dialog interprets
+  headings, lists, blockquotes, separators, bold/italic, inline code and links.
+  Implemented with a small dependency-free renderer that outputs React nodes
+  (never raw HTML), so release content cannot inject markup; links are limited to
+  http(s).
+
 ## [0.6.6] — 2026-12-04
 
 ### Added
