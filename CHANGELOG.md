@@ -3,6 +3,21 @@
 All notable changes to DataDeck are documented here. This project follows
 [Semantic Versioning](https://semver.org/).
 
+## [0.6.8] — 2026-12-04
+
+### Fixed
+- **macOS release icon now uses the primary app icon.** The `.app` bundle / `.dmg`
+  / `.zip` icon was generated from the old `icons/icon-512x512.png` and never
+  changed. The packaging script now sources the **black-blue-accent** set
+  (`icons/<id>/png/datadeck-<id>-1024.png`), verified to match the primary source
+  exactly.
+
+### Changed
+- The macOS bundle icon set is selectable at packaging time via
+  `DATADECK_APP_ICON=<id>` (default `black-blue-accent`). Adding a directory under
+  `frontend/public/icons/<id>/png/` and passing its id builds with that icon — so
+  the release icon is dynamic without code changes.
+
 ## [0.6.7] — 2026-12-04
 
 ### Fixed

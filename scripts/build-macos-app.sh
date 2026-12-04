@@ -86,9 +86,17 @@ swiftc -swift-version 5 -O -parse-as-library \
   -o "$RELEASE_DIR/.DataDeckLauncher" "$LAUNCHER_SRC"
 
 echo "==> Generating application icon"
-ICON_SRC="$ROOT/frontend/public/icons/icon-512x512.png"
+# Icon set id under frontend/public/icons/<id>/png/, selectable via
+# DATADECK_APP_ICON (defaults to the primary black-blue-accent set). Each set is
+# named datadeck-<id>-1024.png; we fall back to 512 then maskable-512.
+ICON_ID="${DATADECK_APP_ICON:-black-blue-accent}"
+ICON_DIR="$ROOT/frontend/public/icons/$ICON_ID/png"
+ICON_SRC="$ICON_DIR/datadeck-${ICON_ID}-1024.png"
+[ -f "$ICON_SRC" ] || ICON_SRC="$ICON_DIR/datadeck-${ICON_ID}-512.png"
+[ -f "$ICON_SRC" ] || ICON_SRC="$ICON_DIR/datadeck-${ICON_ID}-maskable-512.png"
 ICONSET="$RELEASE_DIR/.AppIcon.iconset"
 if [ -f "$ICON_SRC" ]; then
+  echo "    icon: $ICON_ID ($(basename "$ICON_SRC"))"
   rm -rf "$ICONSET"; mkdir -p "$ICONSET"
   mk() { sips -z "$2" "$2" "$ICON_SRC" --out "$ICONSET/$1" >/dev/null; }
   mk icon_16x16.png 16
@@ -104,7 +112,7 @@ if [ -f "$ICON_SRC" ]; then
   APPICNS="$RELEASE_DIR/.AppIcon.icns"
   iconutil -c icns "$ICONSET" -o "$APPICNS"
 else
-  echo "WARN: no icon source at $ICON_SRC; bundle will use the default icon"
+  echo "WARN: no icon source for '$ICON_ID' under $ICON_DIR; bundle will use the default icon"
   APPICNS=""
 fi
 

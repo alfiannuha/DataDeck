@@ -28,3 +28,28 @@ same tokens (`--syntax-*`), so both themes are readable.
 A tiny inline script in `frontend/src/app/layout.tsx` sets the correct `.dark`
 class on `<html>` before hydration, based on the stored preference (or the OS
 when set to System).
+
+## App icon
+
+Open **Settings → App icon** to choose the icon used in the browser tab and when
+saving DataDeck as a web app. Each option shows a live preview before you switch;
+the choice is saved locally. Options render from the `APP_ICONS` catalog in
+`frontend/src/lib/app-icon.ts`, so adding a new set under
+`frontend/public/icons/<id>/` (plus one catalog entry) makes it appear here
+automatically.
+
+### macOS application icon (build time)
+
+The `.app` bundle and `.dmg`/`.zip` icons are compiled into the bundle at
+packaging time, so they are chosen when building the app rather than at runtime.
+`scripts/build-macos-app.sh` reads the icon set from `DATADECK_APP_ICON`
+(default: `black-blue-accent`, the primary set) and uses
+`frontend/public/icons/<id>/png/datadeck-<id>-1024.png`:
+
+```bash
+DATADECK_APP_ICON=black bash scripts/build-macos-app.sh --package
+```
+
+To ship a different icon set for a release, add its directory under
+`frontend/public/icons/<id>/` and pass `DATADECK_APP_ICON=<id>` to the packaging
+script.
