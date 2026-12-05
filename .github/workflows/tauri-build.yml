@@ -84,6 +84,11 @@ jobs:
       - name: Setup Rust
         uses: dtolnay/rust-toolchain@stable
 
+      # Tauri's build script validates that externalBin sidecars exist, so the
+      # sidecar must be present before `cargo check`. Build the host (linux) one.
+      - name: Build Go sidecar (for cargo check)
+        run: bash scripts/build-tauri-sidecar.sh x86_64-unknown-linux-gnu
+
       - name: Cache Rust (checks)
         uses: Swatinem/rust-cache@v2
         with:
