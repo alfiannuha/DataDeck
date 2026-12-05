@@ -111,7 +111,8 @@
                         "enum": [
                             "postgres",
                             "mysql",
-                            "sqlite"
+                            "sqlite",
+                            "sqlserver"
                         ],
                         "example": "postgres",
                         "type": "string"
@@ -172,7 +173,8 @@
                         "enum": [
                             "postgres",
                             "mysql",
-                            "sqlite"
+                            "sqlite",
+                            "sqlserver"
                         ],
                         "example": "postgres",
                         "type": "string"
@@ -220,7 +222,8 @@
                         "enum": [
                             "postgres",
                             "mysql",
-                            "sqlite"
+                            "sqlite",
+                            "sqlserver"
                         ],
                         "example": "postgres",
                         "type": "string"
@@ -273,7 +276,8 @@
                         "enum": [
                             "postgres",
                             "mysql",
-                            "sqlite"
+                            "sqlite",
+                            "sqlserver"
                         ],
                         "example": "postgres",
                         "type": "string"

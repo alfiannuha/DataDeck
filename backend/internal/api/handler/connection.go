@@ -32,6 +32,7 @@ const (
 	maxBodyBytes          = 1 << 20 // 1 MiB request body limit
 	defaultPostgresPort   = 5432
 	defaultMySQLPort      = 3306
+	defaultSQLServerPort  = 1433
 	testConnectionTimeout = 10 * time.Second
 	// reconnectTimeout bounds one database-scoped reconnect (PRF-02/T16). It is
 	// longer than a profile test because it replaces a live pool under load.
@@ -45,6 +46,8 @@ func defaultPortFor(driver model.Driver) int {
 		return defaultMySQLPort
 	case model.DriverPostgres:
 		return defaultPostgresPort
+	case model.DriverSQLServer:
+		return defaultSQLServerPort
 	default:
 		return 0
 	}
@@ -105,7 +108,7 @@ func NewConnectionHandler(
 // it remains required (database / file path).
 type ConnectionRequest struct {
 	Name         string `json:"name" binding:"required" example:"Local PG"`
-	Driver       string `json:"driver" binding:"required" enums:"postgres,mysql,sqlite" example:"postgres"`
+	Driver       string `json:"driver" binding:"required" enums:"postgres,mysql,sqlite,sqlserver" example:"postgres"`
 	Host         string `json:"host" example:"127.0.0.1"`
 	Port         int    `json:"port" example:"5432"`
 	DatabaseName string `json:"database_name" example:"app"`
@@ -121,7 +124,7 @@ type ConnectionRequest struct {
 // "keep the stored password" so an edit never requires re-entering credentials.
 type ConnectionUpdateRequest struct {
 	Name         string `json:"name" binding:"required" example:"Local PG"`
-	Driver       string `json:"driver" binding:"required" enums:"postgres,mysql,sqlite" example:"postgres"`
+	Driver       string `json:"driver" binding:"required" enums:"postgres,mysql,sqlite,sqlserver" example:"postgres"`
 	Host         string `json:"host" example:"127.0.0.1"`
 	Port         int    `json:"port" example:"5432"`
 	DatabaseName string `json:"database_name" example:"app"`
@@ -135,7 +138,7 @@ type ConnectionUpdateRequest struct {
 // name because nothing is persisted. `database_name` follows the same
 // per-driver optionality as ConnectionRequest.
 type ConnectionTestRequest struct {
-	Driver       string `json:"driver" binding:"required" enums:"postgres,mysql,sqlite" example:"postgres"`
+	Driver       string `json:"driver" binding:"required" enums:"postgres,mysql,sqlite,sqlserver" example:"postgres"`
 	Host         string `json:"host" example:"127.0.0.1"`
 	Port         int    `json:"port" example:"5432"`
 	DatabaseName string `json:"database_name" example:"app"`
@@ -149,7 +152,7 @@ type ConnectionTestRequest struct {
 type ConnectionResponse struct {
 	ID           string    `json:"id" example:"9f1c7d2e4a6b4e89b88ad5f356bf7312"`
 	Name         string    `json:"name" example:"Local PG"`
-	Driver       string    `json:"driver" enums:"postgres,mysql,sqlite" example:"postgres"`
+	Driver       string    `json:"driver" enums:"postgres,mysql,sqlite,sqlserver" example:"postgres"`
 	Host         *string   `json:"host" example:"127.0.0.1"`
 	Port         *int      `json:"port" example:"5432"`
 	DatabaseName string    `json:"database_name" example:"app"`
@@ -911,7 +914,7 @@ func resolveTargetDatabase(profile *model.ConnectionProfile, requested string) (
 	profileDatabase := strings.TrimSpace(profile.DatabaseName)
 
 	switch profile.Driver {
-	case model.DriverPostgres:
+	case model.DriverPostgres, model.DriverSQLServer:
 		if requested != "" {
 			return requested, nil
 		}
@@ -958,7 +961,7 @@ func normalizeRequest(name, driver, host string, port int, databaseName, usernam
 	}
 
 	switch driverValue {
-	case model.DriverPostgres, model.DriverMySQL:
+	case model.DriverPostgres, model.DriverMySQL, model.DriverSQLServer:
 		host = strings.TrimSpace(host)
 		if host == "" {
 			return nil, errors.New("host is required")
@@ -974,7 +977,7 @@ func normalizeRequest(name, driver, host string, port int, databaseName, usernam
 		databaseName = strings.TrimSpace(databaseName)
 		// PRF-01: a PostgreSQL profile may represent a server/instance, so the
 		// database is an optional default. MySQL still binds to one database.
-		if databaseName == "" && driverValue != model.DriverPostgres {
+		if databaseName == "" && driverValue != model.DriverPostgres && driverValue != model.DriverSQLServer {
 			return nil, errors.New("database_name is required")
 		}
 
@@ -1017,7 +1020,7 @@ func normalizeRequest(name, driver, host string, port int, databaseName, usernam
 		}, nil
 
 	default:
-		return nil, fmt.Errorf("driver %q is not supported yet; supported drivers: postgres, mysql, sqlite", driverValue)
+		return nil, fmt.Errorf("driver %q is not supported yet; supported drivers: postgres, mysql, sqlite, sqlserver", driverValue)
 	}
 }
 

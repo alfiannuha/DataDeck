@@ -79,6 +79,7 @@ components:
           - postgres
           - mysql
           - sqlite
+          - sqlserver
           example: postgres
           type: string
         host:
@@ -125,6 +126,7 @@ components:
           - postgres
           - mysql
           - sqlite
+          - sqlserver
           example: postgres
           type: string
         group_id:
@@ -160,6 +162,7 @@ components:
           - postgres
           - mysql
           - sqlite
+          - sqlserver
           example: postgres
           type: string
         host:
@@ -200,6 +203,7 @@ components:
           - postgres
           - mysql
           - sqlite
+          - sqlserver
           example: postgres
           type: string
         host:

@@ -78,24 +78,19 @@ func (m *Manager) BrowseTable(ctx context.Context, id string, cfg Config, req Ta
 		return page, nil
 	}
 
-	quote := connector.Capabilities().IdentifierQuote
-	if quote == "" {
-		quote = `"`
-	}
-	// Only PostgreSQL has a schema level; MySQL/SQLite tables are addressed
+	d := dialectFor(connector.Capabilities())
+	// Engines with a default schema (SQL Server) qualify bare tables with it;
+	// PostgreSQL uses the requested schema; MySQL/SQLite address tables
 	// unqualified because the pool is already bound to the target database/file.
-	schemaForSQL := req.Schema
-	if cfg.Driver != model.DriverPostgres {
-		schemaForSQL = ""
-	}
+	schemaForSQL := d.resolveSchema(req.Schema, cfg.Driver)
 	projection := make([]string, len(columns))
 	for i, column := range columns {
-		projection[i] = quoteIdentifier(quote, column.Name)
+		projection[i] = d.quoteIdentifier(column.Name)
 	}
 
 	// Structured filters → ANDed, fully parameterized WHERE (before ORDER BY);
 	// server-side ORDER BY with a validated column + PK tie-break (PRF-02/T05/T06).
-	whereClause, filterArgs, orderBy, err := tableWhereAndOrder(quote, string(cfg.Driver), table, columns, req.Sort, req.Filters)
+	whereClause, filterArgs, orderBy, err := tableWhereAndOrder(d, string(cfg.Driver), table, columns, req.Sort, req.Filters)
 	if err != nil {
 		return model.TableDataPage{}, err
 	}
@@ -111,10 +106,11 @@ func (m *Manager) BrowseTable(ctx context.Context, id string, cfg Config, req Ta
 
 	// LIMIT/OFFSET are server-validated integers (never user text); identifiers
 	// are quoted metadata names. Filter values are the only bound parameters.
-	sqlText := fmt.Sprintf(
-		"SELECT %s FROM %s%s%s LIMIT %d OFFSET %d",
+	// SQL Server uses OFFSET/FETCH (which requires ORDER BY); engines with a
+	// default schema qualify bare tables.
+	sqlText := d.pageSql(
 		strings.Join(projection, ", "),
-		qualifiedTable(quote, schemaForSQL, req.Table),
+		d.qualify(schemaForSQL, req.Table),
 		whereClause,
 		orderBy,
 		limit+1,
@@ -148,15 +144,16 @@ func (m *Manager) BrowseTable(ctx context.Context, id string, cfg Config, req Ta
 	// Optional real total (include_total=true). A failed/unsupported count must
 	// never fail the browse: leave the total unknown rather than invent one.
 	if req.IncludeTotal {
-		page.Pagination.Total, page.Pagination.TotalPages = m.countTableRows(ctx, connector, db, schemaForSQL, req.Table, whereClause, filterArgs, quote, req.Limit)
+		page.Pagination.Total, page.Pagination.TotalPages = m.countTableRows(ctx, connector, db, schemaForSQL, req.Table, whereClause, filterArgs, req.Limit)
 	}
 	return page, nil
 }
 
 // countTableRows runs COUNT(*) with the same parameterized WHERE as the page
 // query. It returns nil totals when the engine cannot count reliably.
-func (m *Manager) countTableRows(ctx context.Context, connector Connector, db *sql.DB, schema, table, whereClause string, filterArgs []any, quote string, pageSize int) (*int, *int) {
-	countSQL := fmt.Sprintf("SELECT COUNT(*) FROM %s%s", qualifiedTable(quote, schema, table), whereClause)
+func (m *Manager) countTableRows(ctx context.Context, connector Connector, db *sql.DB, schema, table, whereClause string, filterArgs []any, pageSize int) (*int, *int) {
+	d := dialectFor(connector.Capabilities())
+	countSQL := "SELECT COUNT(*) FROM " + d.qualify(schema, table) + whereClause
 	var result model.QueryResult
 	var err error
 	if len(filterArgs) > 0 {
@@ -329,8 +326,8 @@ func directionKeyword(direction string) string {
 // by both paged browsing (BrowseTable) and streaming table export (ExportTable).
 // Identifiers are quoted metadata names — never user text — and filter values are
 // the only bound parameters (filterClause). A nil sort yields no ORDER BY.
-func tableWhereAndOrder(quote, driver string, table *model.Table, columns []model.Column, sort *model.TableSort, filters []model.TableFilter) (whereClause string, args []any, orderBy string, err error) {
-	whereSQL, args, err := filterClause(quote, driver, filters, columns)
+func tableWhereAndOrder(d dialect, driver string, table *model.Table, columns []model.Column, sort *model.TableSort, filters []model.TableFilter) (whereClause string, args []any, orderBy string, err error) {
+	whereSQL, args, err := filterClause(d, driver, filters, columns)
 	if err != nil {
 		return "", nil, "", err
 	}
@@ -342,7 +339,7 @@ func tableWhereAndOrder(quote, driver string, table *model.Table, columns []mode
 		if column == nil {
 			return "", nil, "", fmt.Errorf("%w: %s", ErrSortColumnNotFound, sort.Column)
 		}
-		order := []string{quoteIdentifier(quote, column.Name) + " " + directionKeyword(sort.Direction)}
+		order := []string{d.quoteIdentifier(column.Name) + " " + directionKeyword(sort.Direction)}
 		// Deterministic tie-break by primary key (ascending) so exports and
 		// pages do not shift when sort values have duplicates.
 		if table.PrimaryKey != nil {
@@ -350,7 +347,7 @@ func tableWhereAndOrder(quote, driver string, table *model.Table, columns []mode
 				if pk == "" || pk == column.Name {
 					continue
 				}
-				order = append(order, quoteIdentifier(quote, pk)+" ASC")
+				order = append(order, d.quoteIdentifier(pk)+" ASC")
 			}
 		}
 		orderBy = " ORDER BY " + strings.Join(order, ", ")

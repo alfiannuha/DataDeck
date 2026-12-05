@@ -3,6 +3,37 @@
 All notable changes to DataDeck are documented here. This project follows
 [Semantic Versioning](https://semver.org/).
 
+## [0.7.8] — 2026-12-05
+
+### Added
+- **Microsoft SQL Server support** (`sqlserver`), a fully integrated engine
+  alongside PostgreSQL, MySQL, and SQLite, backed by the pure-Go
+  `github.com/microsoft/go-mssqldb` driver (no ODBC/native client, CGO-free on
+  every release target).
+  - Connection management: create/test/edit/delete, server-level database
+    discovery, TLS-aware connection (encrypt / trust-cert / verify modes),
+    password stored via the existing encryption layer.
+  - Schema Explorer: schemas (default `dbo`), tables, views, columns with
+    identity/computed/default, primary keys, foreign keys, indexes.
+  - Data Browser with OFFSET/FETCH pagination, sorting, filtering, and
+    primary-key-identity CRUD (INSERT with `OUTPUT INSERTED`).
+  - SQL Editor with T-SQL dialect, bracket identifier quoting, and accurate
+    result types (exact `decimal`/`money`, `bigint` as string, GUIDs, hex binary,
+    `datetime2`/`datetimeoffset`, `rowversion`/`timestamp` as binary).
+  - Import/Export using T-SQL syntax.
+- A new engine-dialect layer (`dialect`) so pagination, identifier quoting,
+  schema qualification, and limit-1 reads are engine-specific without forking the
+  shared engine. Existing engines are unchanged in behavior.
+- Dev-only SQL Server container (`docker/mssql-compose.yml`) and docs
+  (`docs/reference/sqlserver.md`).
+
+### Notes
+- SQL Server structure editing (DDL) is read-only in this release. Windows/Entra
+  authentication and `GO` batch splitting are not supported yet.
+- The SQL Server integration test is opt-in (skips without `DATADECK_TEST_MSSQL_HOST`);
+  it was not run in this environment (no Docker), but all unit and cross-platform
+  build checks pass.
+
 ## [0.6.8] — 2026-12-04
 
 ### Fixed

@@ -78,9 +78,10 @@ func categorize(dataType string) filterCategory {
 }
 
 // filterClause builds a parameterized WHERE fragment for the given filters.
-// Every column is resolved against canonical metadata and quoted; every user
-// value is returned in args (never concatenated). Multiple filters are ANDed.
-func filterClause(quote, driver string, filters []model.TableFilter, columns []model.Column) (string, []any, error) {
+// Every column is resolved against canonical metadata and quoted via the
+// engine dialect; every user value is returned in args (never concatenated).
+// Multiple filters are ANDed.
+func filterClause(d dialect, driver string, filters []model.TableFilter, columns []model.Column) (string, []any, error) {
 	if len(filters) == 0 {
 		return "", nil, nil
 	}
@@ -96,7 +97,7 @@ func filterClause(quote, driver string, filters []model.TableFilter, columns []m
 		if !allowed[filter.Operator] {
 			return "", nil, fmt.Errorf("%w: operator %q is not valid for column %q", ErrInvalidFilter, filter.Operator, column.Name)
 		}
-		quoted := quoteIdentifier(quote, column.Name)
+		quoted := d.quoteIdentifier(column.Name)
 
 		switch filter.Operator {
 		case "is_null", "is_not_null":

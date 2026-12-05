@@ -3051,7 +3051,7 @@ export interface components {
              * @example postgres
              * @enum {string}
              */
-            driver: "postgres" | "mysql" | "sqlite";
+            driver: "postgres" | "mysql" | "sqlite" | "sqlserver";
             /** @example 127.0.0.1 */
             host?: string;
             /** @example Local PG */
@@ -3078,7 +3078,7 @@ export interface components {
              * @example postgres
              * @enum {string}
              */
-            driver?: "postgres" | "mysql" | "sqlite";
+            driver?: "postgres" | "mysql" | "sqlite" | "sqlserver";
             group_id?: string;
             /** @example 127.0.0.1 */
             host?: string;
@@ -3101,7 +3101,7 @@ export interface components {
              * @example postgres
              * @enum {string}
              */
-            driver: "postgres" | "mysql" | "sqlite";
+            driver: "postgres" | "mysql" | "sqlite" | "sqlserver";
             /** @example 127.0.0.1 */
             host?: string;
             /** @example secret */
@@ -3125,7 +3125,7 @@ export interface components {
              * @example postgres
              * @enum {string}
              */
-            driver: "postgres" | "mysql" | "sqlite";
+            driver: "postgres" | "mysql" | "sqlite" | "sqlserver";
             /** @example 127.0.0.1 */
             host?: string;
             /** @example Local PG */

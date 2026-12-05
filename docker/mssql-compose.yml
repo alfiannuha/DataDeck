@@ -1,0 +1,37 @@
+# Local SQL Server for DataDeck development & integration tests (v0.7.8).
+#
+# This is a TEST/DEVELOPMENT helper only. It is NOT part of the DataDeck
+# deployment compose (docker/docker-compose.yml).
+#
+# Usage:
+#   docker compose -f docker/mssql-compose.yml up -d
+#   # wait until healthy, then run the opt-in integration test:
+#   DATADECK_TEST_MSSQL_HOST=127.0.0.1 \
+#   DATADECK_TEST_MSSQL_PASSWORD='DataDeck!Test123' \
+#   go test -tags=integration ./internal/database/ -run TestSQLServerIntegration
+#
+# License: the mcr.microsoft.com/mssql/server image is distributed by Microsoft
+# under the Microsoft SQL Server license; using it requires accepting that
+# license (ACCEPT_EULA below). Do not use these development credentials in
+# production.
+
+services:
+  mssql:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    environment:
+      ACCEPT_EULA: "Y"
+      # Development-only SA password (meets SQL Server complexity rules).
+      MSSQL_SA_PASSWORD: "${MSSQL_SA_PASSWORD:-DataDeck!Test123}"
+      MSSQL_PID: "Developer"
+    ports:
+      - "1433:1433"
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -C -Q 'SELECT 1' || exit 1",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 20s

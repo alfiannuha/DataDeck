@@ -211,18 +211,12 @@ func (m *Manager) ExecuteImportRows(ctx context.Context, id string, cfg Config, 
 		return model.TableImportExecutionResult{}, err
 	}
 
-	quote := connector.Capabilities().IdentifierQuote
-	if quote == "" {
-		quote = `"`
-	}
-	schemaForSQL := plan.Schema
-	if cfg.Driver != model.DriverPostgres {
-		schemaForSQL = ""
-	}
-	target := qualifiedTable(quote, schemaForSQL, plan.Table)
+	d := dialectFor(connector.Capabilities())
+	schemaForSQL := d.resolveSchema(plan.Schema, cfg.Driver)
+	target := d.qualify(schemaForSQL, plan.Table)
 	columnNames := make([]string, 0, len(plan.Mapping))
 	for _, binding := range plan.Mapping {
-		columnNames = append(columnNames, quoteIdentifier(quote, binding.Target))
+		columnNames = append(columnNames, d.quoteIdentifier(binding.Target))
 	}
 
 	tx, err := db.BeginTx(ctx, nil)

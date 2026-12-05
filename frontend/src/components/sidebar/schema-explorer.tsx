@@ -72,7 +72,8 @@ export function SchemaExplorer({
   // A PostgreSQL profile with no default database is a server-level connection
   // (PRF-01): it uses database discovery. A PostgreSQL profile that carries a
   // database_name keeps the legacy single-database tree (backward compatible).
-  const serverLevel = driver === "postgres" && !connection?.database_name;
+  const serverLevel =
+    (driver === "postgres" || driver === "sqlserver") && !connection?.database_name;
   const identifierQuote = identifierQuoteFor(driver);
   const { run: runQuery } = useRunQuery();
 
@@ -109,6 +110,8 @@ export function SchemaExplorer({
   const refreshInFlight = useRef(false);
 
   function namespaceFor(schema: string, database: string): string {
+    // MySQL addresses tables by database; PostgreSQL/SQLite/SQL Server use the
+    // schema namespace (SQL Server defaults to "dbo" from introspection).
     return driver === "mysql" ? database : schema;
   }
 
@@ -116,7 +119,7 @@ export function SchemaExplorer({
   // binds the explicit database; legacy PostgreSQL binds the profile default;
   // MySQL/SQLite leave it null so the backend uses the profile database.
   function bindDatabase(database: string): string | null {
-    if (driver !== "postgres") return null;
+    if (driver !== "postgres" && driver !== "sqlserver") return null;
     return database || connection?.database_name || null;
   }
 
@@ -138,7 +141,7 @@ export function SchemaExplorer({
   // back to a bootstrap database — the open is refused with feedback instead.
   const handleOpenTableData: DatabaseTableAction = (schema, table, database) => {
     if (!connectionId) return;
-    if (driver === "postgres") {
+    if (driver === "postgres" || driver === "sqlserver") {
       const target = bindDatabase(database);
       if (!target) {
         showNotice("error", "Select a database before opening table data.");
@@ -330,10 +333,11 @@ export function SchemaExplorer({
         }
         const qualified = qualifyTable(namespace, table, identifierQuote);
         const order = primaryKey.map(quoteIdent).join(", ");
-        openAndRunQuery(
-          `SELECT * FROM ${qualified} ORDER BY ${order} DESC LIMIT 100;`,
-          database,
-        );
+        const lastSql =
+          identifierQuote === "["
+            ? `SELECT TOP 100 * FROM ${qualified} ORDER BY ${order} DESC;`
+            : `SELECT * FROM ${qualified} ORDER BY ${order} DESC LIMIT 100;`;
+        openAndRunQuery(lastSql, database);
         return;
       }
       case "new-query":

@@ -458,6 +458,10 @@ func bootstrapCandidates(cfg Config) []string {
 	if cfg.Database != "" {
 		return []string{cfg.Database}
 	}
+	if cfg.Driver == model.DriverSQLServer {
+		// SQL Server's conventional maintenance database is "master".
+		return []string{"master"}
+	}
 	candidates := []string{"postgres"}
 	if cfg.Username != "" && cfg.Username != "postgres" {
 		candidates = append(candidates, cfg.Username)

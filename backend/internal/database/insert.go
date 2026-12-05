@@ -49,15 +49,9 @@ func (m *Manager) InsertRow(ctx context.Context, id string, cfg Config, req Inse
 		return model.RowMutationResult{}, ErrRowNotMutable
 	}
 
-	quote := connector.Capabilities().IdentifierQuote
-	if quote == "" {
-		quote = `"`
-	}
-	schemaForSQL := req.Schema
-	if cfg.Driver != model.DriverPostgres {
-		schemaForSQL = ""
-	}
-	target := qualifiedTable(quote, schemaForSQL, req.Table)
+	d := dialectFor(connector.Capabilities())
+	schemaForSQL := d.resolveSchema(req.Schema, cfg.Driver)
+	target := d.qualify(schemaForSQL, req.Table)
 
 	// Canonical column order (metadata ordinal), never map iteration order.
 	ordered := append([]model.Column(nil), table.Columns...)
@@ -80,8 +74,20 @@ func (m *Manager) InsertRow(ctx context.Context, id string, cfg Config, req Inse
 		if !present {
 			continue // DEFAULT or omitted: let the database decide.
 		}
-		columns = append(columns, quoteIdentifier(quote, column.Name))
+		columns = append(columns, d.quoteIdentifier(column.Name))
 		args = append(args, value)
+	}
+
+	returning := cfg.Driver == model.DriverPostgres || cfg.Driver == model.DriverSQLite || cfg.Driver == model.DriverSQLServer
+	projection := make([]string, len(ordered))
+	for i, column := range ordered {
+		projection[i] = d.quoteIdentifier(column.Name)
+	}
+
+	// SQL Server places OUTPUT INSERTED between the column list and VALUES.
+	output := ""
+	if cfg.Driver == model.DriverSQLServer {
+		output = " OUTPUT " + outputInserted(d, ordered)
 	}
 
 	var sqlText string
@@ -91,22 +97,20 @@ func (m *Manager) InsertRow(ctx context.Context, id string, cfg Config, req Inse
 		for i := range columns {
 			placeholders[i] = placeholder(string(cfg.Driver), i+1)
 		}
-		sqlText = "INSERT INTO " + target + " (" + strings.Join(columns, ", ") + ") VALUES (" + strings.Join(placeholders, ", ") + ")"
+		sqlText = "INSERT INTO " + target + " (" + strings.Join(columns, ", ") + ")" + output + " VALUES (" + strings.Join(placeholders, ", ") + ")"
 	default:
 		// All columns use their database default.
-		if cfg.Driver == model.DriverMySQL {
+		switch cfg.Driver {
+		case model.DriverMySQL:
 			sqlText = "INSERT INTO " + target + " () VALUES ()"
-		} else {
+		case model.DriverSQLServer:
+			sqlText = "INSERT INTO " + target + output + " DEFAULT VALUES"
+		default:
 			sqlText = "INSERT INTO " + target + " DEFAULT VALUES"
 		}
 	}
 
-	returning := cfg.Driver == model.DriverPostgres || cfg.Driver == model.DriverSQLite
-	if returning {
-		projection := make([]string, len(ordered))
-		for i, column := range ordered {
-			projection[i] = quoteIdentifier(quote, column.Name)
-		}
+	if returning && cfg.Driver != model.DriverSQLServer {
 		sqlText += " RETURNING " + strings.Join(projection, ", ")
 	}
 

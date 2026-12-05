@@ -35,6 +35,10 @@ const DIALECT_KEYWORDS: Record<SqlDialect, string[]> = {
     "AUTOINCREMENT", "PRAGMA", "ROWID", "WITHOUT", "ATTACH", "DETACH",
     "RAISE", "ABORT", "FAIL", "GLOB",
   ],
+  sqlserver: [
+    "TOP", "IDENTITY", "NVARCHAR", "DATETIME2", "DATETIMEOFFSET", "UNIQUEIDENTIFIER",
+    "OUTPUT", "INSERTED", "GO", "NOLOCK", "TRY_CONVERT", "IIF", "GETDATE",
+  ],
 };
 
 /**

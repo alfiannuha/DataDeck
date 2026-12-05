@@ -20,8 +20,20 @@ type Capabilities struct {
 	// Dialect is the editor/introspection dialect identifier (e.g. "postgres").
 	Dialect string `json:"dialect"`
 	// IdentifierQuote is the character used to quote identifiers ("`" for
-	// MySQL, `"` for PostgreSQL/SQLite).
+	// MySQL, `"` for PostgreSQL/SQLite). T-SQL brackets ("[") are handled by the
+	// dedicated SQL Server adapter.
 	IdentifierQuote string `json:"identifier_quote"`
+	// BracketQuote marks engines that quote identifiers with square brackets
+	// ([name]) — SQL Server (v0.7.8). When true the engine/UI open/close with
+	// "[" and "]".
+	BracketQuote bool `json:"bracket_quote"`
+	// Pagination dial: "limit" uses LIMIT/OFFSET (PostgreSQL, MySQL, SQLite);
+	// "offset_fetch" uses OFFSET n ROWS FETCH NEXT m ROWS ONLY (SQL Server).
+	Pagination string `json:"pagination"`
+	// DefaultSchema, when non-empty, is used to qualify unqualified tables
+	// (SQL Server: "dbo"). Engines with implicit single-database tables leave it
+	// empty.
+	DefaultSchema string `json:"default_schema,omitempty"`
 	// TableExport reports whether the driver streams table exports and which
 	// formats it supports (PRF-02/T14). All three drivers advertise it in
 	// v0.1.0; per-object applicability (e.g. SQL export on a view) is derived

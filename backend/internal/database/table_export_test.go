@@ -48,7 +48,7 @@ func TestTableWhereAndOrder(t *testing.T) {
 		PrimaryKey: &model.PrimaryKey{Columns: []string{"id"}},
 	}
 
-	where, args, order, err := tableWhereAndOrder(`"`, "postgres", table, columns,
+	where, args, order, err := tableWhereAndOrder(dialect{quote: `"`}, "postgres", table, columns,
 		&model.TableSort{Column: "status", Direction: "desc"},
 		[]model.TableFilter{{Column: "status", Operator: "equals", Value: "active"}})
 	if err != nil {
@@ -65,7 +65,7 @@ func TestTableWhereAndOrder(t *testing.T) {
 	}
 
 	// No sort/filters → no clauses at all.
-	where, args, order, err = tableWhereAndOrder("`", "mysql", table, columns, nil, nil)
+	where, args, order, err = tableWhereAndOrder(dialect{quote: "`"}, "mysql", table, columns, nil, nil)
 	if err != nil {
 		t.Fatalf("no-op tableWhereAndOrder: %v", err)
 	}
@@ -74,7 +74,7 @@ func TestTableWhereAndOrder(t *testing.T) {
 	}
 
 	// Unknown sort column surfaces ErrSortColumnNotFound.
-	if _, _, _, err := tableWhereAndOrder(`"`, "postgres", table, columns,
+	if _, _, _, err := tableWhereAndOrder(dialect{quote: `"`}, "postgres", table, columns,
 		&model.TableSort{Column: "nope", Direction: "asc"}, nil); !errors.Is(err, ErrSortColumnNotFound) {
 		t.Errorf("unknown sort = %v, want ErrSortColumnNotFound", err)
 	}

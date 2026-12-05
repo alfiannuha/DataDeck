@@ -6,6 +6,10 @@
  * SQL by raw concatenation of untrusted names.
  */
 export function quoteIdentifier(identifier: string, quote = '"'): string {
+  if (quote === "[") {
+    // T-SQL bracket quoting: [name] with ] escaped as ]].
+    return `[${identifier.split("]").join("]]")}]`;
+  }
   const escaped = identifier.split(quote).join(quote + quote);
   return `${quote}${escaped}${quote}`;
 }
@@ -20,7 +24,10 @@ export function qualifyTable(
     : quoteIdentifier(table, quote);
 }
 
-/** Generate a `SELECT * … LIMIT n` statement for the given table. */
+/**
+ * Generate a bounded SELECT for the given table. SQL Server (bracket quote "[")
+ * uses `SELECT TOP n`; other engines use `LIMIT n`.
+ */
 export function buildSelectTop100(
   schema: string,
   table: string,
@@ -28,6 +35,9 @@ export function buildSelectTop100(
   quote = '"',
 ): string {
   const safeLimit = Number.isFinite(limit) ? Math.max(1, Math.trunc(limit)) : 100;
+  if (quote === "[") {
+    return `SELECT TOP ${safeLimit} *\nFROM ${qualifyTable(schema, table, quote)};`;
+  }
   return `SELECT *\nFROM ${qualifyTable(schema, table, quote)}\nLIMIT ${safeLimit};`;
 }
 
@@ -36,9 +46,14 @@ export function quoteStringLiteral(value: string): string {
   return `'${value.split("'").join("''")}'`;
 }
 
-/** The identifier quote character for a driver (`"` by default). */
+/**
+ * The identifier quote character for a driver. SQL Server uses "[" as a marker
+ * for bracket quoting (handled by quoteIdentifier/buildSelectTop100).
+ */
 export function identifierQuoteFor(driver: string | null | undefined): string {
-  return driver === "mysql" ? "`" : '"';
+  if (driver === "mysql") return "`";
+  if (driver === "sqlserver") return "[";
+  return '"';
 }
 
 /** Generate `SELECT COUNT(*) FROM <namespace>.<table>` (namespace may be ""). */

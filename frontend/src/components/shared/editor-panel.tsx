@@ -77,7 +77,8 @@ export function EditorPanel() {
   );
   // Server-level PostgreSQL profiles select a database per tab.
   const serverLevel =
-    connection?.driver === "postgres" && !connection?.database_name;
+    (connection?.driver === "postgres" || connection?.driver === "sqlserver") &&
+    !connection?.database_name;
   const { data: databases } = useDatabases(
     serverLevel ? schemaConnectionId : null,
     serverLevel,
@@ -98,7 +99,9 @@ export function EditorPanel() {
       ? "mysql"
       : connection?.driver === "sqlite"
         ? "sqlite"
-        : "postgres";
+        : connection?.driver === "sqlserver"
+          ? "sqlserver"
+          : "postgres";
 
   function rejectLocal(code: string, message: string) {
     useExecutionStore.getState().reject({ code, message });
@@ -111,7 +114,9 @@ export function EditorPanel() {
   // current selection is never consulted.
   function connectionDefaultDatabase(connectionId: string | null): string | null {
     const candidate = connections?.find((item) => item.id === connectionId);
-    if (candidate?.driver !== "postgres") return null;
+    if (candidate?.driver !== "postgres" && candidate?.driver !== "sqlserver") {
+      return null;
+    }
     return candidate.database_name || null;
   }
 

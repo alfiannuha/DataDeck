@@ -65,31 +65,20 @@ func (m *Manager) ExportTable(ctx context.Context, id string, cfg Config, req mo
 		}
 	}
 
-	quote := connector.Capabilities().IdentifierQuote
-	if quote == "" {
-		quote = `"`
-	}
-	// Only PostgreSQL has a schema level; MySQL/SQLite tables are addressed
-	// unqualified because the pool is already bound to the target database/file.
-	schemaForSQL := req.Schema
-	if cfg.Driver != model.DriverPostgres {
-		schemaForSQL = ""
-	}
+	d := dialectFor(connector.Capabilities())
+	// Engines with a default schema (SQL Server) qualify bare tables with it;
+	// PostgreSQL uses the requested schema; MySQL/SQLite load unqualified.
+	schemaForSQL := d.resolveSchema(req.Schema, cfg.Driver)
 	projection := make([]string, len(columns))
 	for i, column := range columns {
-		projection[i] = quoteIdentifier(quote, column.Name)
+		projection[i] = d.quoteIdentifier(column.Name)
 	}
 
-	whereClause, filterArgs, orderBy, err := tableWhereAndOrder(quote, string(cfg.Driver), entry, columns, req.Sort, req.Filters)
+	whereClause, filterArgs, orderBy, err := tableWhereAndOrder(d, string(cfg.Driver), entry, columns, req.Sort, req.Filters)
 	if err != nil {
 		return err
 	}
-	sqlText := fmt.Sprintf("SELECT %s FROM %s%s%s",
-		strings.Join(projection, ", "),
-		qualifiedTable(quote, schemaForSQL, entry.Name),
-		whereClause,
-		orderBy,
-	)
+	sqlText := "SELECT " + strings.Join(projection, ", ") + " FROM " + d.qualify(schemaForSQL, entry.Name) + whereClause + orderBy
 
 	qcols := make([]model.QueryColumn, len(columns))
 	for i, column := range columns {

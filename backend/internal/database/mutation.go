@@ -86,15 +86,9 @@ func (m *Manager) mutateRow(ctx context.Context, id string, cfg Config, req RowM
 		return model.RowMutationResult{}, err
 	}
 
-	quote := connector.Capabilities().IdentifierQuote
-	if quote == "" {
-		quote = `"`
-	}
-	schemaForSQL := req.Schema
-	if cfg.Driver != model.DriverPostgres {
-		schemaForSQL = ""
-	}
-	target := qualifiedTable(quote, schemaForSQL, req.Table)
+	d := dialectFor(connector.Capabilities())
+	schemaForSQL := d.resolveSchema(req.Schema, cfg.Driver)
+	target := d.qualify(schemaForSQL, req.Table)
 
 	var sqlText string
 	args := make([]any, 0, len(resolved.changes)+len(resolved.identity)+len(resolved.expected))
@@ -102,32 +96,32 @@ func (m *Manager) mutateRow(ctx context.Context, id string, cfg Config, req RowM
 		sets := make([]string, len(resolved.changes))
 		for i, change := range resolved.changes {
 			args = append(args, change.value)
-			sets[i] = quoteIdentifier(quote, change.column) + " = " + placeholder(string(cfg.Driver), len(args))
+			sets[i] = d.quoteIdentifier(change.column) + " = " + placeholder(string(cfg.Driver), len(args))
 		}
-		sqlText = "UPDATE " + target + " SET " + strings.Join(sets, ", ") + buildPredicates(quote, string(cfg.Driver), resolved, &args)
+		sqlText = "UPDATE " + target + " SET " + strings.Join(sets, ", ") + buildPredicates(d, string(cfg.Driver), resolved, &args)
 	} else {
-		sqlText = "DELETE FROM " + target + buildPredicates(quote, string(cfg.Driver), resolved, &args)
+		sqlText = "DELETE FROM " + target + buildPredicates(d, string(cfg.Driver), resolved, &args)
 	}
 
-	result, err := m.executeMutationTx(ctx, db, executor, sqlText, args, resolved, req, cfg.Driver, target, quote, update)
+	result, err := m.executeMutationTx(ctx, db, executor, sqlText, args, resolved, req, cfg.Driver, target, d, update)
 	return result, err
 }
 
 // buildPredicates appends the identity (and optional expected) predicates and
 // returns the WHERE clause. Values are bound; NULL uses IS NULL.
-func buildPredicates(quote, driver string, resolved *resolvedMutation, args *[]any) string {
+func buildPredicates(d dialect, driver string, resolved *resolvedMutation, args *[]any) string {
 	parts := make([]string, 0, len(resolved.identity)+len(resolved.expected))
 	for _, predicate := range resolved.identity {
-		parts = append(parts, predicateFragment(quote, driver, predicate, args))
+		parts = append(parts, predicateFragment(d, driver, predicate, args))
 	}
 	for _, predicate := range resolved.expected {
-		parts = append(parts, predicateFragment(quote, driver, predicate, args))
+		parts = append(parts, predicateFragment(d, driver, predicate, args))
 	}
 	return " WHERE " + strings.Join(parts, " AND ")
 }
 
-func predicateFragment(quote, driver string, predicate resolvedPredicate, args *[]any) string {
-	column := quoteIdentifier(quote, predicate.column)
+func predicateFragment(d dialect, driver string, predicate resolvedPredicate, args *[]any) string {
+	column := d.quoteIdentifier(predicate.column)
 	if predicate.isNull {
 		return column + " IS NULL"
 	}
@@ -146,7 +140,8 @@ func (m *Manager) executeMutationTx(
 	resolved *resolvedMutation,
 	req RowMutationRequest,
 	driver model.Driver,
-	target, quote string,
+	target string,
+	d dialect,
 	update bool,
 ) (model.RowMutationResult, error) {
 	tx, err := db.BeginTx(ctx, nil)
@@ -178,7 +173,7 @@ func (m *Manager) executeMutationTx(
 	if affected == 0 {
 		// Distinguish "row missing" from "row exists but expected values no
 		// longer match" with a bounded identity read (same transaction view).
-		exists, readErr := rowExistsTx(ctx, tx, quote, string(driver), target, resolved)
+		exists, readErr := rowExistsTx(ctx, tx, d, string(driver), target, resolved)
 		if readErr != nil {
 			return model.RowMutationResult{}, readErr
 		}
@@ -194,7 +189,7 @@ func (m *Manager) executeMutationTx(
 
 	result := model.RowMutationResult{AffectedRows: int(affected)}
 	if update {
-		if row, readErr := readRowByIdentity(ctx, executor, db, quote, string(driver), target, resolved); readErr == nil {
+		if row, readErr := readRowByIdentity(ctx, executor, db, d, string(driver), target, resolved); readErr == nil {
 			result.Row = row
 		}
 	}
@@ -203,11 +198,11 @@ func (m *Manager) executeMutationTx(
 
 // rowExistsTx checks whether the identity row is present (used to classify a
 // 0-affected UPDATE as ROW_CONFLICT vs ROW_NOT_FOUND).
-func rowExistsTx(ctx context.Context, tx *sql.Tx, quote, driver, target string, resolved *resolvedMutation) (bool, error) {
+func rowExistsTx(ctx context.Context, tx *sql.Tx, d dialect, driver, target string, resolved *resolvedMutation) (bool, error) {
 	args := make([]any, 0, len(resolved.identity))
-	where := identityPredicateOnly(quote, driver, resolved, &args)
+	where := identityPredicateOnly(d, driver, resolved, &args)
 	var one int
-	err := tx.QueryRowContext(ctx, "SELECT 1 FROM "+target+where+" LIMIT 1", args...).Scan(&one)
+	err := tx.QueryRowContext(ctx, d.limitOneSql("1", target, where), args...).Scan(&one)
 	if errors.Is(err, sql.ErrNoRows) {
 		return false, nil
 	}
@@ -217,24 +212,24 @@ func rowExistsTx(ctx context.Context, tx *sql.Tx, quote, driver, target string, 
 	return true, nil
 }
 
-func identityPredicateOnly(quote, driver string, resolved *resolvedMutation, args *[]any) string {
+func identityPredicateOnly(d dialect, driver string, resolved *resolvedMutation, args *[]any) string {
 	parts := make([]string, 0, len(resolved.identity))
 	for _, predicate := range resolved.identity {
-		parts = append(parts, predicateFragment(quote, driver, predicate, args))
+		parts = append(parts, predicateFragment(d, driver, predicate, args))
 	}
 	return " WHERE " + strings.Join(parts, " AND ")
 }
 
 // readRowByIdentity reloads the mutated row (metadata column order) bounded to
 // one row, reusing the driver's result encoding.
-func readRowByIdentity(ctx context.Context, executor ArgumentExecutor, db *sql.DB, quote, driver, target string, resolved *resolvedMutation) ([]any, error) {
+func readRowByIdentity(ctx context.Context, executor ArgumentExecutor, db *sql.DB, d dialect, driver, target string, resolved *resolvedMutation) ([]any, error) {
 	projection := make([]string, len(resolved.table.Columns))
 	for i, column := range resolved.table.Columns {
-		projection[i] = quoteIdentifier(quote, column.Name)
+		projection[i] = d.quoteIdentifier(column.Name)
 	}
 	args := make([]any, 0, len(resolved.identity))
-	where := identityPredicateOnly(quote, driver, resolved, &args)
-	sqlText := "SELECT " + strings.Join(projection, ", ") + " FROM " + target + where + " LIMIT 1"
+	where := identityPredicateOnly(d, driver, resolved, &args)
+	sqlText := d.limitOneSql(strings.Join(projection, ", "), target, where)
 	page, err := executor.ExecuteArgs(ctx, db, sqlText, args)
 	if err != nil {
 		return nil, err

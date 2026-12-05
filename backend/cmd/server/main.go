@@ -58,7 +58,7 @@ func run() error {
 	}
 	logger.Info("security_ready")
 
-	connections := database.NewManager(database.DefaultOptions(), database.Postgres{}, database.MySQL{}, database.SQLite{})
+	connections := database.NewManager(database.DefaultOptions(), database.Postgres{}, database.MySQL{}, database.SQLite{}, database.SQLServer{})
 	defer func() {
 		if err := connections.CloseAll(); err != nil {
 			logger.Error("connection_manager_close_failed", slog.String("error", err.Error()))

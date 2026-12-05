@@ -6,15 +6,16 @@ import "time"
 type Driver string
 
 const (
-	DriverPostgres Driver = "postgres"
-	DriverMySQL    Driver = "mysql"
-	DriverSQLite   Driver = "sqlite"
+	DriverPostgres  Driver = "postgres"
+	DriverMySQL     Driver = "mysql"
+	DriverSQLite    Driver = "sqlite"
+	DriverSQLServer Driver = "sqlserver"
 )
 
 // Valid reports whether d is a driver the application store accepts.
 func (d Driver) Valid() bool {
 	switch d {
-	case DriverPostgres, DriverMySQL, DriverSQLite:
+	case DriverPostgres, DriverMySQL, DriverSQLite, DriverSQLServer:
 		return true
 	default:
 		return false

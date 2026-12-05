@@ -37,6 +37,7 @@ const DRIVERS: { value: Driver; label: string }[] = [
   { value: "postgres", label: "PostgreSQL" },
   { value: "mysql", label: "MySQL" },
   { value: "sqlite", label: "SQLite (file)" },
+  { value: "sqlserver", label: "SQL Server" },
 ];
 
 const SSL_MODES = [
@@ -54,6 +55,8 @@ function defaultPort(driver: Driver): string {
       return "3306";
     case "postgres":
       return "5432";
+    case "sqlserver":
+      return "1433";
     default:
       return "";
   }
@@ -122,8 +125,8 @@ function validate(form: FormState, requireName: boolean): FieldErrors {
     if (isFileDriver(form.driver)) {
       errors.database = "Database file path is required.";
     } else if (form.driver === "mysql") {
-      // MySQL binds to one database; PostgreSQL profiles are server-level and
-      // may omit the database (PRF-01).
+      // MySQL binds to one database; PostgreSQL and SQL Server profiles are
+      // server-level and may omit the database (PRF-01).
       errors.database = "Database is required.";
     }
   }

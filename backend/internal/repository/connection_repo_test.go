@@ -194,9 +194,9 @@ func TestConnectionRepositoryReadsLegacyStore(t *testing.T) {
 	if err := reopened.DB().QueryRowContext(ctx, `SELECT COUNT(*) FROM schema_migrations`).Scan(&migrations); err != nil {
 		t.Fatalf("count migrations: %v", err)
 	}
-	// PRF migrations are additive (001-004).
-	if migrations != 5 {
-		t.Errorf("schema_migrations count = %d, want 5", migrations)
+	// Migrations 001-006 include the v0.7.8 SQL Server driver rebuild.
+	if migrations != 6 {
+		t.Errorf("schema_migrations count = %d, want 6", migrations)
 	}
 
 	got, err := NewConnectionRepository(reopened.DB()).Get(ctx, "legacy")
