@@ -22,7 +22,7 @@ vi.mock("@/lib/api/endpoints", () => ({
 }));
 
 vi.mock("@/lib/export/build-export", () => ({
-  downloadBlob: vi.fn(),
+  downloadBlob: vi.fn().mockResolvedValue(true),
 }));
 
 const target: DatabaseScriptTarget = {
@@ -38,6 +38,7 @@ describe("DatabaseScriptDialogs (PRF-02/T17)", () => {
     vi.mocked(uploadDatabaseImport).mockReset();
     vi.mocked(executeDatabaseImport).mockReset();
     vi.mocked(downloadBlob).mockReset();
+    vi.mocked(downloadBlob).mockResolvedValue(true);
   });
 
   afterEach(() => {

@@ -79,11 +79,22 @@ export function buildExport(
 }
 
 /**
- * Trigger a browser download for a Blob under the given filename. Kept separate
- * from the serializers so the export layer stays testable without a DOM.
+ * Save a Blob under the given filename. In the Web/PWA this triggers a browser
+ * download; in the Tauri desktop runtime it opens a native Save dialog and writes
+ * to the chosen path (WKWebView does not honor `<a download>`). Returns whether
+ * the file was saved (false on user cancel or empty runtime).
  */
-export function downloadBlob(blob: Blob, filename: string): void {
-  if (typeof document === "undefined") return;
+export async function downloadBlob(blob: Blob, filename: string): Promise<boolean> {
+  if (typeof document === "undefined") return false;
+  const { isTauri, saveBlobDesktop } = await import("@/lib/desktop-io");
+  if (isTauri()) {
+    try {
+      return await saveBlobDesktop(blob, filename);
+    } catch (error) {
+      console.error("save failed", error);
+      return false;
+    }
+  }
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
@@ -92,14 +103,15 @@ export function downloadBlob(blob: Blob, filename: string): void {
   link.click();
   link.remove();
   URL.revokeObjectURL(url);
+  return true;
 }
 
 /**
- * Trigger a browser download for an artifact. Kept separate from the serializers
+ * Save an export artifact under its filename. Kept separate from the serializers
  * so the export layer stays testable without a DOM.
  */
-export function downloadExport(artifact: ExportArtifact): void {
-  downloadBlob(
+export async function downloadExport(artifact: ExportArtifact): Promise<boolean> {
+  return downloadBlob(
     new Blob([artifact.content], { type: artifact.mime }),
     artifact.filename,
   );

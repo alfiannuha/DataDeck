@@ -26,6 +26,8 @@ func TestCSRFRejectsCrossOriginUnsafe(t *testing.T) {
 		{"cross-origin DELETE rejected", http.MethodDelete, "https://evil.example", "127.0.0.1:8080", http.StatusForbidden},
 		{"cross-origin GET allowed", http.MethodGet, "https://evil.example", "127.0.0.1:8080", http.StatusOK},
 		{"null origin rejected", http.MethodPost, "null", "127.0.0.1:8080", http.StatusForbidden},
+		{"tauri webview origin allowed", http.MethodPost, "tauri://localhost", "127.0.0.1:8080", http.StatusOK},
+		{"tauri localhost origin allowed", http.MethodPost, "http://tauri.localhost", "127.0.0.1:8080", http.StatusOK},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

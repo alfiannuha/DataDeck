@@ -17,6 +17,9 @@ const eslintConfig = [
       "coverage/**",
       "next-env.d.ts",
       "src/types/generated/**",
+      "src-tauri/target/**",
+      "src-tauri/gen/**",
+      "src-tauri/binaries/**",
     ],
   },
 ];

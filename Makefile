@@ -73,6 +73,29 @@ macos-package:
 # Alias kept for convenience (see docs/macos README).
 macos-dmg: macos-package
 
+# --- Tauri v2 desktop (branch tauri-version) -------------------------------
+# Build the Go sidecar binary for the host Rust target triple.
+tauri-sidecar:
+	bash scripts/build-tauri-sidecar.sh
+
+# Build the static frontend export (no Node runtime needed at desktop runtime).
+tauri-frontend:
+	cd frontend && npm run build:static
+
+# Run the Tauri app in development (spawns the Go sidecar; window loads the
+# static export / dev URL). Requires Rust + `npm i` in frontend/.
+tauri-dev: tauri-sidecar
+	cd frontend && npx tauri dev
+
+# Production desktop build (.app/.dmg on macOS Apple Silicon). Builds the
+# sidecar + static export, then the Tauri bundle.
+tauri-build-macos: tauri-sidecar
+	cd frontend && npx tauri build --target aarch64-apple-darwin
+
+# Generic production build for the host target.
+tauri-build: tauri-sidecar
+	cd frontend && npx tauri build
+
 # Container image (see docs/release/docker.md).
 docker-build:
 	docker build -f docker/Dockerfile --build-arg VERSION=$$(cat VERSION) -t datadeck:$$(cat VERSION) .

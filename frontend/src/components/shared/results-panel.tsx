@@ -38,14 +38,14 @@ export function ResultsPanel() {
   const [pendingFormat, setPendingFormat] = useState<ExportFormat | null>(null);
   const feedbackTimer = useRef<number | null>(null);
 
-  function doExport(format: ExportFormat) {
+  async function doExport(format: ExportFormat) {
     if (!result) return;
     try {
       const connectionName =
         connections?.find((c) => c.id === activeConnectionId)?.name ?? null;
       const artifact = buildExport(result, { format, connectionName });
-      downloadExport(artifact);
-      setFeedback(`Exported ${artifact.rowCount} rows`);
+      const saved = await downloadExport(artifact);
+      setFeedback(saved ? `Exported ${artifact.rowCount} rows` : "Export cancelled");
     } catch {
       setFeedback("Export failed");
     }

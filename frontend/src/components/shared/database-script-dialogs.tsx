@@ -69,8 +69,11 @@ function DatabaseExportDialogBody({ target }: { target: DatabaseScriptTarget }) 
       const filename =
         result.filename ??
         `${sanitizeFilenamePart(target.database, "database")}_${mode}.sql`;
-      downloadBlob(result.blob, filename);
-      close();
+      const saved = await downloadBlob(result.blob, filename);
+      busyRef.current = false;
+      setBusy(false);
+      if (saved) close();
+      return;
     } catch (cause) {
       setError(mutationErrorMessage(cause, "Export failed."));
       busyRef.current = false;

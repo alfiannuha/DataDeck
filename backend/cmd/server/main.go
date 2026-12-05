@@ -11,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
@@ -94,20 +95,31 @@ func run() error {
 		IdleTimeout:       60 * time.Second,
 	}
 
+	// Bind the listener explicitly so a dynamic port (PORT=0) yields the actual
+	// OS-assigned address without a check-then-bind race. The desktop sidecar
+	// reads the structured "listening" line below to learn its real endpoint.
+	listener, err := net.Listen("tcp", cfg.Addr())
+	if err != nil {
+		return fmt.Errorf("listen on %s: %w", cfg.Addr(), err)
+	}
+	actualAddr := listener.Addr().(*net.TCPAddr)
+	logger.Info("listening",
+		slog.String("addr", listener.Addr().String()),
+		slog.String("host", cfg.Host),
+		slog.Int("port", actualAddr.Port),
+		slog.String("environment", string(cfg.Environment)),
+		slog.Bool("loopback", cfg.IsLoopback()),
+	)
+	if !cfg.IsLoopback() {
+		logger.Warn("remote_binding_enabled",
+			slog.String("addr", cfg.Addr()),
+			slog.String("note", "DataDeck has no authentication; the API is reachable from the network"),
+		)
+	}
+
 	serveErr := make(chan error, 1)
 	go func() {
-		logger.Info("server_starting",
-			slog.String("addr", cfg.Addr()),
-			slog.String("environment", string(cfg.Environment)),
-			slog.Bool("loopback", cfg.IsLoopback()),
-		)
-		if !cfg.IsLoopback() {
-			logger.Warn("remote_binding_enabled",
-				slog.String("addr", cfg.Addr()),
-				slog.String("note", "DataDeck has no authentication; the API is reachable from the network"),
-			)
-		}
-		if err := server.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+		if err := server.Serve(listener); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			serveErr <- err
 		}
 	}()
