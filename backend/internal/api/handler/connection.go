@@ -117,6 +117,11 @@ type ConnectionRequest struct {
 	SSLMode      string `json:"ssl_mode" enums:"disable,allow,prefer,require,verify-ca,verify-full" example:"disable"`
 	// Color is an optional #RRGGBB presentation hint; empty means "use default".
 	Color string `json:"color" example:"#3b82f6"`
+	// ConnectionURL optionally supplies the connection via a URL/connection
+	// string. When set it is authoritative for driver/host/port/database/
+	// username/password/ssl_mode and the discrete fields are ignored. Parsed and
+	// normalized server-side into the same profile the credentials form builds.
+	ConnectionURL string `json:"connection_url" example:"postgresql://user:pass@localhost:5432/app"`
 }
 
 // ConnectionUpdateRequest is the body for PUT /connections/{id} (PRF-03/B). It
@@ -132,6 +137,7 @@ type ConnectionUpdateRequest struct {
 	Password     string `json:"password" example:"secret"`
 	SSLMode      string `json:"ssl_mode" enums:"disable,allow,prefer,require,verify-ca,verify-full" example:"disable"`
 	Color        string `json:"color" example:"#3b82f6"`
+	ConnectionURL string `json:"connection_url" example:"postgresql://user:pass@localhost:5432/app"`
 }
 
 // ConnectionTestRequest is the body for testing connection parameters. It has no
@@ -145,6 +151,7 @@ type ConnectionTestRequest struct {
 	Username     string `json:"username" example:"appuser"`
 	Password     string `json:"password" example:"secret"`
 	SSLMode      string `json:"ssl_mode" enums:"disable,allow,prefer,require,verify-ca,verify-full" example:"disable"`
+	ConnectionURL string `json:"connection_url" example:"postgresql://user:pass@localhost:5432/app"`
 }
 
 // ConnectionResponse is the sanitized API representation of a profile. It never
@@ -242,7 +249,14 @@ func (h *ConnectionHandler) Create(w http.ResponseWriter, r *http.Request) {
 	if !decodeJSON(w, r, &req) {
 		return
 	}
-	profile, err := normalizeRequest(req.Name, req.Driver, req.Host, req.Port, req.DatabaseName, req.Username, req.SSLMode, req.Color, true)
+	driver, host, port, database, username, password, sslMode, fieldsErr := resolveConnectionFields(
+		req.Driver, req.Host, req.Port, req.DatabaseName, req.Username, req.Password, req.SSLMode, req.ConnectionURL,
+	)
+	if fieldsErr != nil {
+		response.ValidationError(w, fieldsErr.Error())
+		return
+	}
+	profile, err := normalizeRequest(req.Name, driver, host, port, database, username, sslMode, req.Color, true)
 	if err != nil {
 		response.ValidationError(w, err.Error())
 		return
@@ -255,8 +269,8 @@ func (h *ConnectionHandler) Create(w http.ResponseWriter, r *http.Request) {
 	}
 	profile.ID = id
 
-	if req.Password != "" {
-		encrypted, err := h.cipher.Encrypt([]byte(req.Password))
+	if password != "" {
+		encrypted, err := h.cipher.Encrypt([]byte(password))
 		if err != nil {
 			h.internalError(w, r, "encrypt_password", err)
 			return
@@ -302,7 +316,14 @@ func (h *ConnectionHandler) Update(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	profile, err := normalizeRequest(req.Name, req.Driver, req.Host, req.Port, req.DatabaseName, req.Username, req.SSLMode, req.Color, true)
+	driver, host, port, database, username, password, sslMode, fieldsErr := resolveConnectionFields(
+		req.Driver, req.Host, req.Port, req.DatabaseName, req.Username, req.Password, req.SSLMode, req.ConnectionURL,
+	)
+	if fieldsErr != nil {
+		response.ValidationError(w, fieldsErr.Error())
+		return
+	}
+	profile, err := normalizeRequest(req.Name, driver, host, port, database, username, sslMode, req.Color, true)
 	if err != nil {
 		response.ValidationError(w, err.Error())
 		return
@@ -312,8 +333,8 @@ func (h *ConnectionHandler) Update(w http.ResponseWriter, r *http.Request) {
 
 	// Preserve the stored credential unless a new password is supplied, so an
 	// edit never requires (or accidentally clears) the password.
-	if req.Password != "" {
-		encrypted, err := h.cipher.Encrypt([]byte(req.Password))
+	if password != "" {
+		encrypted, err := h.cipher.Encrypt([]byte(password))
 		if err != nil {
 			h.internalError(w, r, "encrypt_password", err)
 			return
@@ -363,7 +384,14 @@ func (h *ConnectionHandler) Test(w http.ResponseWriter, r *http.Request) {
 	if !decodeJSON(w, r, &req) {
 		return
 	}
-	profile, err := normalizeRequest("", req.Driver, req.Host, req.Port, req.DatabaseName, req.Username, req.SSLMode, "", false)
+	driver, host, port, databaseName, username, password, sslMode, fieldsErr := resolveConnectionFields(
+		req.Driver, req.Host, req.Port, req.DatabaseName, req.Username, req.Password, req.SSLMode, req.ConnectionURL,
+	)
+	if fieldsErr != nil {
+		response.ValidationError(w, fieldsErr.Error())
+		return
+	}
+	profile, err := normalizeRequest("", driver, host, port, databaseName, username, sslMode, "", false)
 	if err != nil {
 		response.ValidationError(w, err.Error())
 		return
@@ -372,7 +400,7 @@ func (h *ConnectionHandler) Test(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), testConnectionTimeout)
 	defer cancel()
 
-	if err := h.manager.Test(ctx, toDatabaseConfig(profile, req.Password)); err != nil {
+	if err := h.manager.Test(ctx, toDatabaseConfig(profile, password)); err != nil {
 		h.logger.Warn("connection_test_failed",
 			"request_id", chimiddleware.GetReqID(r.Context()),
 			"driver", string(profile.Driver),

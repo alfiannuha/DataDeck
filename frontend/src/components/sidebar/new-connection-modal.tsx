@@ -62,8 +62,12 @@ function defaultPort(driver: Driver): string {
   }
 }
 
+type ConnectionMethod = "url" | "credentials";
+
 interface FormState {
   driver: Driver;
+  method: ConnectionMethod;
+  connectionUrl: string;
   name: string;
   host: string;
   port: string;
@@ -76,6 +80,8 @@ interface FormState {
 
 const EMPTY_FORM: FormState = {
   driver: "postgres",
+  method: "credentials",
+  connectionUrl: "",
   name: "",
   host: "127.0.0.1",
   port: "5432",
@@ -92,6 +98,8 @@ function fromConnection(connection: ConnectionResponse): FormState {
   const driver = (connection.driver ?? "postgres") as Driver;
   return {
     driver,
+    method: "credentials",
+    connectionUrl: "",
     name: connection.name ?? "",
     host: connection.host ?? "",
     port: connection.port != null ? String(connection.port) : defaultPort(driver),
@@ -103,7 +111,29 @@ function fromConnection(connection: ConnectionResponse): FormState {
   };
 }
 
-type FieldName = "name" | "host" | "port" | "database" | "username" | "sslMode";
+type FieldName =
+  | "name"
+  | "host"
+  | "port"
+  | "database"
+  | "username"
+  | "sslMode"
+  | "connectionUrl";
+
+/** Example connection URL / string per driver, shown as helper text. */
+function urlExample(driver: Driver): string {
+  switch (driver) {
+    case "mysql":
+      return "mysql://user:password@localhost:3306/app";
+    case "sqlserver":
+      return "sqlserver://sa:password@localhost:1433/app";
+    case "sqlite":
+      return "sqlite:///absolute/path/to/database.db";
+    case "postgres":
+    default:
+      return "postgresql://user:password@localhost:5432/app?schema=public";
+  }
+}
 type FieldErrors = Partial<Record<FieldName, string>>;
 
 interface TestState {
@@ -119,6 +149,15 @@ function isFileDriver(driver: Driver): boolean {
 function validate(form: FormState, requireName: boolean): FieldErrors {
   const errors: FieldErrors = {};
   if (requireName && !form.name.trim()) errors.name = "Name is required.";
+
+  // Connection URL method: the backend parses and validates the URL against the
+  // selected driver. The frontend only requires a non-empty URL here.
+  if (form.method === "url") {
+    if (!form.connectionUrl.trim()) {
+      errors.connectionUrl = "Connection URL is required.";
+    }
+    return errors;
+  }
 
   const database = form.database.trim();
   if (!database) {
@@ -147,6 +186,13 @@ function validate(form: FormState, requireName: boolean): FieldErrors {
 }
 
 function toRequest(form: FormState): ConnectionTestRequest {
+  if (form.method === "url") {
+    // Driver is still sent so the backend can verify the URL scheme matches it.
+    return {
+      driver: form.driver,
+      connection_url: form.connectionUrl.trim(),
+    };
+  }
   if (isFileDriver(form.driver)) {
     return {
       driver: form.driver,
@@ -181,6 +227,7 @@ export function NewConnectionModal({
   const [form, setForm] = useState<FormState>(EMPTY_FORM);
   const [errors, setErrors] = useState<FieldErrors>({});
   const [test, setTest] = useState<TestState>({ status: "idle" });
+  const [urlVisible, setUrlVisible] = useState(false);
 
   const createConnection = useCreateConnection();
   const updateConnection = useUpdateConnection();
@@ -197,6 +244,13 @@ export function NewConnectionModal({
 
   function update(field: keyof FormState, value: string) {
     setForm((prev) => ({ ...prev, [field]: value }));
+  }
+
+  function setMethod(method: ConnectionMethod) {
+    // Preserve both form states so switching methods does not lose input.
+    setForm((prev) => ({ ...prev, method }));
+    setErrors({});
+    setTest({ status: "idle" });
   }
 
   function selectDriver(driver: Driver) {
@@ -301,6 +355,39 @@ export function NewConnectionModal({
             </div>
           </Field>
 
+          <Field label="Connection method" id="conn-method" className="col-span-2">
+            <div
+              role="radiogroup"
+              aria-label="Connection method"
+              data-testid="conn-method"
+              className="grid grid-cols-2 gap-1 rounded-md border border-border bg-background p-1"
+            >
+              {([["url", "Connection URL"], ["credentials", "Credentials"]] as const).map(
+                ([value, label]) => {
+                  const active = form.method === value;
+                  return (
+                    <button
+                      key={value}
+                      type="button"
+                      role="radio"
+                      aria-checked={active}
+                      data-testid={`conn-method-${value}`}
+                      onClick={() => setMethod(value)}
+                      className={cn(
+                        "flex h-8 items-center justify-center rounded-sm text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-focus-ring)]",
+                        active
+                          ? "bg-accent text-accent-foreground"
+                          : "text-muted-foreground hover:bg-panel-raised hover:text-foreground",
+                      )}
+                    >
+                      {label}
+                    </button>
+                  );
+                },
+              )}
+            </div>
+          </Field>
+
           <Field label="Name" id="conn-name" error={errors.name} className="col-span-2">
             <Input
               id="conn-name"
@@ -349,7 +436,39 @@ export function NewConnectionModal({
             </div>
           </Field>
 
-          {fileDriver ? (
+          {form.method === "url" ? (
+            <Field
+              label="Connection URL"
+              id="conn-url"
+              error={errors.connectionUrl}
+              className="col-span-2"
+            >
+              <Input
+                id="conn-url"
+                type={urlVisible ? "text" : "password"}
+                autoComplete="off"
+                spellCheck={false}
+                placeholder={urlExample(form.driver)}
+                value={form.connectionUrl}
+                onChange={(e) => update("connectionUrl", e.target.value)}
+                aria-invalid={Boolean(errors.connectionUrl)}
+                data-testid="conn-url"
+              />
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs text-muted-foreground">
+                  Example: <code className="font-mono">{urlExample(form.driver)}</code>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setUrlVisible((v) => !v)}
+                  className="text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-focus-ring)]"
+                  aria-pressed={urlVisible}
+                >
+                  {urlVisible ? "Hide" : "Show"}
+                </button>
+              </div>
+            </Field>
+          ) : fileDriver ? (
             <Field
               label="Database file path"
               id="conn-database"

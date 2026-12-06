@@ -16,6 +16,30 @@ or shown in the UI.
    - **SQLite** — a filesystem path to the database file (no host/credentials).
 4. **Test** to validate the parameters (nothing is saved by a test), then **Save**.
 
+### Connection URL
+
+Instead of entering fields one by one, choose **Connection URL** as the method and
+paste a connection string. It is parsed on the backend into the *same*
+normalized profile the fields produce, then tested and saved through the exact
+same path.
+
+| Engine | Example |
+| --- | --- |
+| PostgreSQL | `postgresql://user:password@localhost:5432/app?schema=public` (also `postgres://`) |
+| MySQL | `mysql://user:password@localhost:3306/app` |
+| SQL Server | `sqlserver://sa:password@localhost:1433/app` (also `mssql://`) |
+| SQLite | `sqlite:///absolute/path/database.db` or `file:///…` |
+
+Notes:
+- Usernames/passwords may be URL-encoded (`%40`, `%3A`, …); special characters
+  are decoded correctly.
+- The port is optional (the driver default applies). PostgreSQL/SQL Server may
+  omit the database for a server-level profile.
+- A `schema=…` query parameter is accepted for PostgreSQL; any other query
+  parameter is rejected (never silently ignored).
+- The URL scheme must match the selected database type.
+- Passwords are never logged and never returned by the API.
+
 ## Open / select a connection
 
 Selecting a connection shows it in the Schema Explorer. Selection is **explorer

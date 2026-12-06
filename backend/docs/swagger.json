@@ -103,6 +103,11 @@
                         "example": "#3b82f6",
                         "type": "string"
                     },
+                    "connection_url": {
+                        "description": "ConnectionURL optionally supplies the connection via a URL/connection\nstring. When set it is authoritative for driver/host/port/database/\nusername/password/ssl_mode and the discrete fields are ignored. Parsed and\nnormalized server-side into the same profile the credentials form builds.",
+                        "example": "postgresql://user:pass@localhost:5432/app",
+                        "type": "string"
+                    },
                     "database_name": {
                         "example": "app",
                         "type": "string"
@@ -214,6 +219,10 @@
             },
             "handler.ConnectionTestRequest": {
                 "properties": {
+                    "connection_url": {
+                        "example": "postgresql://user:pass@localhost:5432/app",
+                        "type": "string"
+                    },
                     "database_name": {
                         "example": "app",
                         "type": "string"
@@ -266,6 +275,10 @@
                 "properties": {
                     "color": {
                         "example": "#3b82f6",
+                        "type": "string"
+                    },
+                    "connection_url": {
+                        "example": "postgresql://user:pass@localhost:5432/app",
                         "type": "string"
                     },
                     "database_name": {

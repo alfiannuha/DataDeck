@@ -3,6 +3,25 @@
 All notable changes to DataDeck are documented here. This project follows
 [Semantic Versioning](https://semver.org/).
 
+## [0.7.9] — 2026-12-06
+
+### Added
+- **Create connections from a connection URL / connection string.** The Add
+  Connection dialog gains a **Connection URL** method alongside the existing
+  **Credentials** form. URLs are parsed and normalized on the backend into the
+  same internal profile, then tested/saved/encrypted through the identical
+  path — so both methods share one validation, encryption, and persistence
+  pipeline, and existing saved connections are unchanged.
+- Supported URL formats: PostgreSQL (`postgresql://`, `postgres://`, `?schema=`
+  and `?sslmode=`), MySQL (`mysql://`), SQL Server (`sqlserver://`, `mssql://`),
+  and SQLite (`sqlite://`, `file://`, or a bare path). URL-encoded credentials,
+  optional ports, and optional databases (PostgreSQL/SQL Server) are handled;
+  unsupported schemes/parameters are rejected with a clear error.
+
+### Security
+- Passwords continue to use the existing AES-256-GCM encryption; the raw URL is
+  never logged and never returned in API responses or errors.
+
 ## [0.7.8] — 2026-12-05
 
 ### Added
