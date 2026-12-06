@@ -3045,6 +3045,14 @@ export interface components {
              * @example #3b82f6
              */
             color?: string;
+            /**
+             * @description ConnectionURL optionally supplies the connection via a URL/connection
+             *     string. When set it is authoritative for driver/host/port/database/
+             *     username/password/ssl_mode and the discrete fields are ignored. Parsed and
+             *     normalized server-side into the same profile the credentials form builds.
+             * @example postgresql://user:pass@localhost:5432/app
+             */
+            connection_url?: string;
             /** @example app */
             database_name?: string;
             /**
@@ -3095,6 +3103,8 @@ export interface components {
             username?: string;
         };
         "handler.ConnectionTestRequest": {
+            /** @example postgresql://user:pass@localhost:5432/app */
+            connection_url?: string;
             /** @example app */
             database_name?: string;
             /**
@@ -3119,6 +3129,8 @@ export interface components {
         "handler.ConnectionUpdateRequest": {
             /** @example #3b82f6 */
             color?: string;
+            /** @example postgresql://user:pass@localhost:5432/app */
+            connection_url?: string;
             /** @example app */
             database_name?: string;
             /**

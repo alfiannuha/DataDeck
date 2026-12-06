@@ -71,6 +71,14 @@ components:
             "use default".'
           example: '#3b82f6'
           type: string
+        connection_url:
+          description: |-
+            ConnectionURL optionally supplies the connection via a URL/connection
+            string. When set it is authoritative for driver/host/port/database/
+            username/password/ssl_mode and the discrete fields are ignored. Parsed and
+            normalized server-side into the same profile the credentials form builds.
+          example: postgresql://user:pass@localhost:5432/app
+          type: string
         database_name:
           example: app
           type: string
@@ -154,6 +162,9 @@ components:
       type: object
     handler.ConnectionTestRequest:
       properties:
+        connection_url:
+          example: postgresql://user:pass@localhost:5432/app
+          type: string
         database_name:
           example: app
           type: string
@@ -194,6 +205,9 @@ components:
       properties:
         color:
           example: '#3b82f6'
+          type: string
+        connection_url:
+          example: postgresql://user:pass@localhost:5432/app
           type: string
         database_name:
           example: app

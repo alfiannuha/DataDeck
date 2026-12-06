@@ -418,4 +418,44 @@ describe("NewConnectionModal", () => {
     expect(await screen.findByText("Database is required.")).toBeInTheDocument();
     expect(createConnection).not.toHaveBeenCalled();
   });
+  it("saves via Connection URL method, sending connection_url", async () => {
+    vi.mocked(createConnection).mockResolvedValue({
+      id: "c1", name: "URL Conn", driver: "postgres",
+    } as never);
+    renderModal();
+
+    fireEvent.click(screen.getByTestId("conn-method-url"));
+    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "URL Conn" } });
+    fireEvent.change(screen.getByTestId("conn-url"), {
+      target: { value: "postgresql://u:p@localhost:5432/app?schema=public" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => expect(createConnection).toHaveBeenCalledTimes(1));
+    const body = vi.mocked(createConnection).mock.calls[0][0] as Record<string, unknown>;
+    expect(body.connection_url).toBe("postgresql://u:p@localhost:5432/app?schema=public");
+    expect(body.name).toBe("URL Conn");
+  });
+
+  it("requires a connection URL in URL mode", async () => {
+    renderModal();
+    fireEvent.click(screen.getByTestId("conn-method-url"));
+    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "X" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText("Connection URL is required.")).toBeInTheDocument();
+    expect(createConnection).not.toHaveBeenCalled();
+  });
+
+  it("tests a connection URL via the same endpoint", async () => {
+    vi.mocked(testConnection).mockResolvedValue({ status: "ok" } as never);
+    renderModal();
+    fireEvent.click(screen.getByTestId("conn-method-url"));
+    fireEvent.change(screen.getByTestId("conn-url"), {
+      target: { value: "postgresql://u@localhost/app" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Test connection" }));
+    expect(await screen.findByText("Connection successful.")).toBeInTheDocument();
+    const body = vi.mocked(testConnection).mock.calls[0][0] as Record<string, unknown>;
+    expect(body.connection_url).toBe("postgresql://u@localhost/app");
+  });
 });
