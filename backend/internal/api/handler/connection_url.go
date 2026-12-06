@@ -36,13 +36,13 @@ func (e *unsupportedParamError) Error() string {
 // urlSchemeDrivers maps accepted URL schemes to engines. PostgreSQL accepts both
 // postgres:// and postgresql://; SQL Server accepts sqlserver:// and mssql://.
 var urlSchemeDrivers = map[string]model.Driver{
-	"postgres":    model.DriverPostgres,
-	"postgresql":  model.DriverPostgres,
-	"mysql":       model.DriverMySQL,
-	"sqlserver":   model.DriverSQLServer,
-	"mssql":       model.DriverSQLServer,
-	"sqlite":      model.DriverSQLite,
-	"file":        model.DriverSQLite,
+	"postgres":   model.DriverPostgres,
+	"postgresql": model.DriverPostgres,
+	"mysql":      model.DriverMySQL,
+	"sqlserver":  model.DriverSQLServer,
+	"mssql":      model.DriverSQLServer,
+	"sqlite":     model.DriverSQLite,
+	"file":       model.DriverSQLite,
 }
 
 // parseConnectionURL parses a connection URL into normalized fields. It supports

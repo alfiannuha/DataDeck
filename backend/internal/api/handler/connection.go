@@ -128,15 +128,15 @@ type ConnectionRequest struct {
 // mirrors ConnectionRequest but `password` is optional: an empty value means
 // "keep the stored password" so an edit never requires re-entering credentials.
 type ConnectionUpdateRequest struct {
-	Name         string `json:"name" binding:"required" example:"Local PG"`
-	Driver       string `json:"driver" binding:"required" enums:"postgres,mysql,sqlite,sqlserver" example:"postgres"`
-	Host         string `json:"host" example:"127.0.0.1"`
-	Port         int    `json:"port" example:"5432"`
-	DatabaseName string `json:"database_name" example:"app"`
-	Username     string `json:"username" example:"appuser"`
-	Password     string `json:"password" example:"secret"`
-	SSLMode      string `json:"ssl_mode" enums:"disable,allow,prefer,require,verify-ca,verify-full" example:"disable"`
-	Color        string `json:"color" example:"#3b82f6"`
+	Name          string `json:"name" binding:"required" example:"Local PG"`
+	Driver        string `json:"driver" binding:"required" enums:"postgres,mysql,sqlite,sqlserver" example:"postgres"`
+	Host          string `json:"host" example:"127.0.0.1"`
+	Port          int    `json:"port" example:"5432"`
+	DatabaseName  string `json:"database_name" example:"app"`
+	Username      string `json:"username" example:"appuser"`
+	Password      string `json:"password" example:"secret"`
+	SSLMode       string `json:"ssl_mode" enums:"disable,allow,prefer,require,verify-ca,verify-full" example:"disable"`
+	Color         string `json:"color" example:"#3b82f6"`
 	ConnectionURL string `json:"connection_url" example:"postgresql://user:pass@localhost:5432/app"`
 }
 
@@ -144,13 +144,13 @@ type ConnectionUpdateRequest struct {
 // name because nothing is persisted. `database_name` follows the same
 // per-driver optionality as ConnectionRequest.
 type ConnectionTestRequest struct {
-	Driver       string `json:"driver" binding:"required" enums:"postgres,mysql,sqlite,sqlserver" example:"postgres"`
-	Host         string `json:"host" example:"127.0.0.1"`
-	Port         int    `json:"port" example:"5432"`
-	DatabaseName string `json:"database_name" example:"app"`
-	Username     string `json:"username" example:"appuser"`
-	Password     string `json:"password" example:"secret"`
-	SSLMode      string `json:"ssl_mode" enums:"disable,allow,prefer,require,verify-ca,verify-full" example:"disable"`
+	Driver        string `json:"driver" binding:"required" enums:"postgres,mysql,sqlite,sqlserver" example:"postgres"`
+	Host          string `json:"host" example:"127.0.0.1"`
+	Port          int    `json:"port" example:"5432"`
+	DatabaseName  string `json:"database_name" example:"app"`
+	Username      string `json:"username" example:"appuser"`
+	Password      string `json:"password" example:"secret"`
+	SSLMode       string `json:"ssl_mode" enums:"disable,allow,prefer,require,verify-ca,verify-full" example:"disable"`
 	ConnectionURL string `json:"connection_url" example:"postgresql://user:pass@localhost:5432/app"`
 }
 

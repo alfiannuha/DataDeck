@@ -119,9 +119,9 @@ func TestParseConnectionURL_SQLServer(t *testing.T) {
 
 func TestParseConnectionURL_SQLite(t *testing.T) {
 	cases := map[string]string{
-		"sqlite:///abs/path.db":  "/abs/path.db",
-		"file:///abs/path.db":    "/abs/path.db",
-		"sqlite:relative.db":     "relative.db",
+		"sqlite:///abs/path.db": "/abs/path.db",
+		"file:///abs/path.db":   "/abs/path.db",
+		"sqlite:relative.db":    "relative.db",
 	}
 	for raw, wantPath := range cases {
 		got, err := parseConnectionURL(raw)
