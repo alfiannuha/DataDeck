@@ -696,7 +696,7 @@ dependencies = [
 
 [[package]]
 name = "datadeck"
-version = "0.7.9"
+version = "0.8.9"
 dependencies = [
  "getrandom 0.3.4",
  "keyring",
