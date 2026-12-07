@@ -33,6 +33,7 @@ function result(truncated = false): QueryResult {
 beforeEach(() => {
   useExecutionStore.getState().reset();
   downloadExport.mockReset();
+  downloadExport.mockResolvedValue(true);
 });
 
 describe("ResultsPanel CSV export", () => {
@@ -41,7 +42,7 @@ describe("ResultsPanel CSV export", () => {
     expect(screen.getByRole("button", { name: "Export CSV" })).toBeDisabled();
   });
 
-  it("downloads the current result as CSV without re-running SQL", () => {
+  it("downloads the current result as CSV without re-running SQL", async () => {
     useExecutionStore.getState().resolve(result());
     renderWithProviders(<ResultsPanel />);
 
@@ -56,7 +57,7 @@ describe("ResultsPanel CSV export", () => {
     expect(artifact.filename).toContain(".csv");
     expect(artifact.content).toContain('"a,b"');
     expect(artifact.truncated).toBe(false);
-    expect(screen.getByRole("status")).toHaveTextContent("Exported 1 rows");
+    expect(await screen.findByRole("status")).toHaveTextContent("Exported 1 rows");
   });
 
   it("warns before exporting a truncated result", () => {

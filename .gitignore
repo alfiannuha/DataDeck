@@ -49,3 +49,9 @@ release/
 frontend/test-results/
 frontend/playwright-report/
 frontend/.playwright/
+
+# Tauri desktop build output & generated sidecar binaries
+frontend/src-tauri/target/
+frontend/src-tauri/gen/
+frontend/src-tauri/binaries/datadeck-*
+!frontend/src-tauri/binaries/.gitkeep

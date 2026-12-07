@@ -128,7 +128,6 @@ func TestLoadInvalid(t *testing.T) {
 		value string
 	}{
 		{"port not a number", "PORT", "not-a-port"},
-		{"port zero", "PORT", "0"},
 		{"port negative", "PORT", "-1"},
 		{"port too large", "PORT", "70000"},
 		{"invalid log level", "LOG_LEVEL", "loud"},

@@ -92,8 +92,14 @@ function ExportDialogBody({ target }: { target: ExportTarget }) {
         transaction: format === "sql" ? transaction : undefined,
         sqlMode: format === "sql" ? sqlMode : undefined,
       });
-      downloadBlob(result.blob, result.filename ?? fallbackFilename(target, format));
-      close();
+      const saved = await downloadBlob(
+        result.blob,
+        result.filename ?? fallbackFilename(target, format),
+      );
+      submittingRef.current = false;
+      setSubmitting(false);
+      if (saved) close();
+      return;
     } catch (cause) {
       setError(mutationErrorMessage(cause, "Export failed."));
       submittingRef.current = false;

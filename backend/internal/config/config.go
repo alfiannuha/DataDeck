@@ -83,8 +83,10 @@ func Load() (Config, error) {
 	}
 
 	port, err := strconv.Atoi(envOr("PORT", strconv.Itoa(DefaultPort)))
-	if err != nil || port < 1 || port > 65535 {
-		return Config{}, fmt.Errorf("invalid PORT %q: must be an integer between 1 and 65535", envOr("PORT", ""))
+	// PORT=0 is allowed for the desktop sidecar: the OS assigns a free port and
+	// the actual bound address is reported via the structured "listening" log.
+	if err != nil || port < 0 || port > 65535 {
+		return Config{}, fmt.Errorf("invalid PORT %q: must be an integer between 0 and 65535", envOr("PORT", ""))
 	}
 	cfg.Port = port
 

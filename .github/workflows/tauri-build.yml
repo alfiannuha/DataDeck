@@ -1,0 +1,263 @@
+name: Tauri desktop build
+
+# Cross-platform verification + build of the DataDeck Tauri v2 desktop app.
+# Builds the Go sidecar, the Next.js static export, and the Tauri bundle for
+# each target, then uploads per-target artifacts. This workflow NEVER creates
+# tags or GitHub Releases and never signs (no Developer ID / certs yet).
+#
+# Triggers: pushes and PRs against the desktop branch, plus manual dispatch.
+on:
+  push:
+    branches: ["tauri-version"]
+  pull_request:
+    branches: ["tauri-version"]
+  workflow_dispatch:
+
+# Least privilege: read-only repo contents; no release/upload-to-release rights.
+permissions:
+  contents: read
+
+# Avoid duplicate runs for the same ref; cancel superseded PR builds.
+concurrency:
+  group: tauri-build-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DATADECK_STATIC_EXPORT: "true"
+  NEXT_PUBLIC_API_URL: ""
+  CARGO_TERM_COLOR: always
+
+jobs:
+  # ---------------------------------------------------------------------------
+  # Quality gates (single Linux job): frontend lint/typecheck/tests + Go
+  # tests + Rust `cargo check`. Kept separate from packaging for fast diagnosis.
+  # ---------------------------------------------------------------------------
+  checks:
+    name: Checks (lint, typecheck, tests)
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Setup Go
+        uses: actions/setup-go@v7
+        with:
+          go-version: "1.26.11"
+          cache-dependency-path: backend/go.mod
+
+      - name: Frontend dependencies
+        working-directory: frontend
+        run: npm ci
+
+      - name: Frontend lint
+        working-directory: frontend
+        run: npm run lint
+
+      - name: Frontend typecheck
+        working-directory: frontend
+        run: npm run typecheck
+
+      - name: Frontend tests
+        working-directory: frontend
+        run: npm test
+
+      - name: Go build + vet + tests
+        working-directory: backend
+        run: |
+          go build ./...
+          go vet ./...
+          go test ./...
+
+      - name: Install Linux deps for Rust check
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev \
+            librsvg2-dev patchelf
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      # Tauri's build script validates that externalBin sidecars exist, so the
+      # sidecar must be present before `cargo check`. Build the host (linux) one.
+      - name: Build Go sidecar (for cargo check)
+        run: bash scripts/build-tauri-sidecar.sh x86_64-unknown-linux-gnu
+
+      - name: Cache Rust (checks)
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: frontend/src-tauri -> target
+
+      - name: Rust cargo check
+        working-directory: frontend/src-tauri
+        run: cargo check --locked
+
+  # ---------------------------------------------------------------------------
+  # Per-platform desktop build. The sidecar is compiled for the SAME target as
+  # the Tauri bundle (never a host-arch binary), then `tauri build` bundles it.
+  # ---------------------------------------------------------------------------
+  build:
+    name: Build ${{ matrix.label }}
+    needs: checks
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: macos-arm64
+            os: macos-14          # Apple Silicon
+            target: aarch64-apple-darwin
+            bundles: app,dmg
+            artifact_suffix: macos-arm64
+          - label: macos-x64
+            os: macos-14          # Intel target cross-compiled on Apple Silicon
+                                  # (macos-13 is deprecated; x86_64 target + Go
+                                  # amd64 cross-build are added below)
+            target: x86_64-apple-darwin
+            bundles: app,dmg
+            artifact_suffix: macos-x64
+          - label: windows-x64
+            os: windows-2022
+            target: x86_64-pc-windows-msvc
+            bundles: nsis,msi
+            artifact_suffix: windows-x64
+          - label: linux-x64
+            os: ubuntu-22.04
+            target: x86_64-unknown-linux-gnu
+            bundles: appimage,deb
+            artifact_suffix: linux-x64
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Read version
+        id: version
+        shell: bash
+        run: echo "value=$(tr -d '[:space:]' < VERSION)" >> "$GITHUB_OUTPUT"
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Setup Go
+        uses: actions/setup-go@v7
+        with:
+          go-version: "1.26.11"
+          cache-dependency-path: backend/go.mod
+
+      - name: Frontend dependencies
+        working-directory: frontend
+        run: npm ci
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - name: Cache Rust (build)
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: frontend/src-tauri -> target
+          key: ${{ matrix.target }}
+
+      # --- platform system dependencies -----------------------------------
+      - name: Install Linux dependencies (Tauri v2 / WebKitGTK)
+        if: matrix.os == 'ubuntu-22.04'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev \
+            librsvg2-dev patchelf libssl-dev \
+            build-essential curl wget file libxdo-dev libxcb1-dev
+
+      # Windows runners ship the MSVC toolchain + WebView2; ensure the target.
+      - name: Windows prerequisites
+        if: matrix.os == 'windows-2022'
+        shell: pwsh
+        run: |
+          rustup target add ${{ matrix.target }} 2>$null
+
+      # --- build Go sidecar for THIS target -------------------------------
+      # Uses the repo's own script with an explicit triple so the sidecar
+      # always matches the bundle architecture. bash is available on all
+      # runners; on Windows use the Git bash shell.
+      - name: Build Go sidecar
+        shell: bash
+        run: bash scripts/build-tauri-sidecar.sh "${{ matrix.target }}"
+
+      - name: Verify sidecar present and platform-correct
+        shell: bash
+        run: |
+          case "${{ matrix.target }}" in
+            *windows*) NAME="datadeck-backend-${{ matrix.target }}.exe" ;;
+            *)         NAME="datadeck-backend-${{ matrix.target }}" ;;
+          esac
+          PATH_F="frontend/src-tauri/binaries/$NAME"
+          test -f "$PATH_F" || { echo "::error::sidecar missing: $PATH_F"; exit 1; }
+          ls -l "$PATH_F"
+
+      # --- Tauri production build (static export via beforeBuildCommand) --
+      - name: Build Tauri bundle
+        working-directory: frontend
+        shell: bash
+        run: |
+          npx tauri build \
+            --target "${{ matrix.target }}" \
+            --bundles "${{ matrix.bundles }}" \
+            --ci
+
+      # --- validate bundle outputs -----------------------------------------
+      - name: Validate bundle outputs
+        shell: bash
+        run: |
+          ROOT="frontend/src-tauri/target/${{ matrix.target }}/release/bundle"
+          echo "Bundle tree:"; find "$ROOT" -maxdepth 2 -type f | sort || true
+          # Fail if no bundle artifacts were produced.
+          COUNT=$(find "$ROOT" -type f \( -name '*.app' -o -name '*.dmg' -o -name '*.msi' -o -name '*.exe' -o -name '*.AppImage' -o -name '*.deb' \) 2>/dev/null | wc -l)
+          # .app is a directory on macOS; treat a present bundle dir as success.
+          if [ "$COUNT" -eq 0 ] && ! find "$ROOT" -maxdepth 2 -name '*.app' -type d | grep -q .; then
+            echo "::error::no bundle output found under $ROOT"; exit 1
+          fi
+          echo "bundle file count: $COUNT"
+
+      # --- upload per-target artifacts (no release) ------------------------
+      - name: Upload artifacts (macOS)
+        if: matrix.os == 'macos-14'
+        uses: actions/upload-artifact@v4
+        with:
+          name: DataDeck-${{ steps.version.outputs.value }}-${{ matrix.artifact_suffix }}
+          path: |
+            frontend/src-tauri/target/${{ matrix.target }}/release/bundle/dmg/*.dmg
+            frontend/src-tauri/target/${{ matrix.target }}/release/bundle/macos/*.app
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Upload artifacts (Windows)
+        if: matrix.os == 'windows-2022'
+        uses: actions/upload-artifact@v4
+        with:
+          name: DataDeck-${{ steps.version.outputs.value }}-${{ matrix.artifact_suffix }}
+          path: |
+            frontend/src-tauri/target/${{ matrix.target }}/release/bundle/nsis/*.exe
+            frontend/src-tauri/target/${{ matrix.target }}/release/bundle/msi/*.msi
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Upload artifacts (Linux)
+        if: matrix.os == 'ubuntu-22.04'
+        uses: actions/upload-artifact@v4
+        with:
+          name: DataDeck-${{ steps.version.outputs.value }}-${{ matrix.artifact_suffix }}
+          path: |
+            frontend/src-tauri/target/${{ matrix.target }}/release/bundle/appimage/*.AppImage
+            frontend/src-tauri/target/${{ matrix.target }}/release/bundle/deb/*.deb
+          if-no-files-found: warn
+          retention-days: 14

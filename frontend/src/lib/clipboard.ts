@@ -5,6 +5,16 @@
  */
 export async function copyText(text: string): Promise<boolean> {
   try {
+    // Desktop (WKWebView): navigator.clipboard is unreliable under the custom
+    // protocol; prefer the native clipboard plugin.
+    const { isTauri, copyTextDesktop } = await import("@/lib/desktop-io");
+    if (isTauri()) {
+      try {
+        return await copyTextDesktop(text);
+      } catch {
+        /* fall through to the web API below */
+      }
+    }
     if (
       typeof navigator !== "undefined" &&
       typeof navigator.clipboard?.writeText === "function"

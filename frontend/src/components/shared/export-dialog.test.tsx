@@ -14,7 +14,7 @@ vi.mock("@/lib/api/endpoints", () => ({
 }));
 
 vi.mock("@/lib/export/build-export", () => ({
-  downloadBlob: vi.fn(),
+  downloadBlob: vi.fn().mockResolvedValue(true),
 }));
 
 const baseTarget: ExportTarget = {
@@ -30,6 +30,7 @@ describe("ExportDialog (PRF-02/T14)", () => {
     useExportStore.setState({ target: null });
     vi.mocked(exportTableData).mockReset();
     vi.mocked(downloadBlob).mockReset();
+    vi.mocked(downloadBlob).mockResolvedValue(true);
   });
 
   afterEach(() => {

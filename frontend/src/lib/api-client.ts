@@ -8,15 +8,39 @@ import type { ApiEnvelope } from "@/types/api";
  * - Single-binary / same-origin deployment: set NEXT_PUBLIC_API_URL="" so
  *   requests are relative and served by the embedded backend.
  */
-export const API_BASE_URL =
+/**
+ * Default backend base URL baked at build time. For the Web/PWA and single-binary
+ * deployments this is the whole story. The Tauri desktop runtime overrides it at
+ * startup via `setApiBaseUrl()` once the Go sidecar reports its dynamic port,
+ * before any API request is issued.
+ */
+const DEFAULT_API_BASE_URL =
   process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:3200";
+
+let apiBaseUrl = DEFAULT_API_BASE_URL;
+
+/**
+ * Override the backend base URL at runtime (desktop sidecar). Called once during
+ * app bootstrap in the Tauri runtime; a no-op for the Web/PWA build.
+ */
+export function setApiBaseUrl(baseUrl: string): void {
+  apiBaseUrl = baseUrl.replace(/\/+$/, "");
+}
+
+/** The currently effective backend base URL (for display/diagnostics). */
+export function getApiBaseUrl(): string {
+  return apiBaseUrl;
+}
+
+/** Backwards-compatible static view of the default base URL (status display). */
+export const API_BASE_URL = DEFAULT_API_BASE_URL;
 
 /** All backend routes live under this prefix. */
 export const API_PREFIX = "/api/v1";
 
 /** Build an absolute (or same-origin) URL for an API path. */
 export function apiUrl(path: string): string {
-  return `${API_BASE_URL}${API_PREFIX}${path}`;
+  return `${apiBaseUrl}${API_PREFIX}${path}`;
 }
 
 /**

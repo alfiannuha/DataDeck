@@ -3,6 +3,19 @@
 All notable changes to DataDeck are documented here. This project follows
 [Semantic Versioning](https://semver.org/).
 
+## [0.8.9] — 2026-12-07
+
+### Fixed
+- **Desktop app failed to start ("backend did not report a listening port").**
+  A stale installed build's Go sidecar predated dynamic-port (`PORT=0`) support,
+  so it rejected the port the desktop shell assigns and exited, and the app timed
+  out. Rebuilt the desktop app and aligned all version sources.
+
+### Changed
+- Desktop (Tauri v2) release at 0.8.9: version alignment across `VERSION`,
+  backend version metadata, frontend, Docker, and the Tauri manifests
+  (`tauri.conf.json`, `Cargo.toml`, `Cargo.lock`).
+
 ## [0.7.9] — 2026-12-06
 
 ### Added

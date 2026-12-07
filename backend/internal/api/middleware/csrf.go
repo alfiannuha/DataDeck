@@ -28,7 +28,7 @@ func CSRF(allowedOrigins []string) func(http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			if isUnsafeMethod(r.Method) {
 				if origin := r.Header.Get("Origin"); origin != "" {
-					if _, ok := allowed[origin]; !ok && !sameOrigin(origin, r.Host) {
+					if _, ok := allowed[origin]; !ok && !sameOrigin(origin, r.Host) && !isTauriOrigin(origin) {
 						w.Header().Set("Content-Type", "application/json")
 						w.WriteHeader(http.StatusForbidden)
 						_, _ = w.Write([]byte(`{"success":false,"data":null,"error":{"code":"CROSS_ORIGIN_REJECTED","message":"cross-origin request rejected"},"meta":{}}`))

@@ -24,6 +24,7 @@ import {
   connectionColor,
 } from "@/lib/connection-colors";
 import { cn } from "@/lib/utils";
+import { isTauri } from "@/lib/desktop-io";
 import type {
   ConnectionCreateRequest,
   ConnectionResponse,
@@ -475,13 +476,40 @@ export function NewConnectionModal({
               error={errors.database}
               className="col-span-2"
             >
-              <Input
-                id="conn-database"
-                placeholder="/path/to/database.db"
-                value={form.database}
-                onChange={(e) => update("database", e.target.value)}
-                aria-invalid={Boolean(errors.database)}
-              />
+              <div className="flex gap-2">
+                <Input
+                  id="conn-database"
+                  placeholder="/path/to/database.db"
+                  value={form.database}
+                  onChange={(e) => update("database", e.target.value)}
+                  aria-invalid={Boolean(errors.database)}
+                />
+                {isTauri() ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={async () => {
+                      // Native open dialog (desktop only); fills the path field.
+                      try {
+                        const { open } = await import("@tauri-apps/plugin-dialog");
+                        const picked = await open({
+                          multiple: false,
+                          directory: false,
+                          filters: [
+                            { name: "SQLite database", extensions: ["db", "sqlite", "sqlite3", "db3"] },
+                            { name: "All files", extensions: ["*"] },
+                          ],
+                        });
+                        if (typeof picked === "string") update("database", picked);
+                      } catch {
+                        /* user cancelled or dialog unavailable */
+                      }
+                    }}
+                  >
+                    Browse…
+                  </Button>
+                ) : null}
+              </div>
             </Field>
           ) : (
             <>
