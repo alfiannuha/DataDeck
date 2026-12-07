@@ -1,6 +1,6 @@
 [package]
 name = "datadeck"
-version = "0.7.8"
+version = "0.7.9"
 description = "DataDeck — local-first database GUI"
 authors = ["DataDeck"]
 edition = "2021"
