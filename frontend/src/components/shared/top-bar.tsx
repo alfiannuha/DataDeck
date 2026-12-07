@@ -1,18 +1,8 @@
 "use client";
 
-import { Bookmark, Download, HelpCircle, History, Menu, RefreshCw, Settings } from "lucide-react";
+import { Bookmark, HelpCircle, History, Menu, RefreshCw, Settings } from "lucide-react";
 import { useState } from "react";
 
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -22,10 +12,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { BUILD_INFO } from "@/lib/build-info";
 import { useConnections } from "@/hooks/use-connections";
-import { usePwaInstall } from "@/hooks/use-pwa-install";
-import { activateUpdate } from "@/lib/pwa/service-worker";
 import { useConnectionStore } from "@/store/useConnectionStore";
-import { usePwaStore } from "@/store/usePwaStore";
 import { useUpdateStore } from "@/store/useUpdateStore";
 import { useWorkspaceStore } from "@/store/useWorkspaceStore";
 
@@ -47,11 +34,6 @@ export function TopBar() {
     (state) => state.activeConnectionId,
   );
   const { data: connections } = useConnections();
-  const { canInstall, install } = usePwaInstall();
-  const updateReady = usePwaStore((state) => state.updateReady);
-  const hasDirtyTabs = useWorkspaceStore((state) =>
-    state.tabs.some((tab) => tab.kind === "query" && tab.dirty),
-  );
   // v0.2.0: environment badge reflects the ACTIVE TAB's immutable binding
   // (connection + database + driver), not the Explorer selection.
   const activeTab = useWorkspaceStore((state) =>
@@ -62,7 +44,6 @@ export function TopBar() {
   );
   const [historyOpen, setHistoryOpen] = useState(false);
   const [savedOpen, setSavedOpen] = useState(false);
-  const [confirmUpdate, setConfirmUpdate] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
@@ -70,14 +51,6 @@ export function TopBar() {
   const latestVersion = useUpdateStore((state) => state.latest?.latest_version ?? null);
   const checkForUpdates = useUpdateStore((state) => state.check);
   const openUpdateDialog = useUpdateStore((state) => state.openDialog);
-
-  function requestUpdate() {
-    if (hasDirtyTabs) {
-      setConfirmUpdate(true);
-      return;
-    }
-    activateUpdate();
-  }
 
   const activeConnection = connections?.find(
     (connection) => connection.id === activeConnectionId,
@@ -134,18 +107,6 @@ export function TopBar() {
         <span className="truncate" aria-live="polite">
           {contextLabel}
         </span>
-        {updateReady && (
-          <Button
-            variant="ghost"
-            size="sm"
-            aria-label="Update available"
-            title="A new version of DataDeck is available"
-            onClick={requestUpdate}
-          >
-            <RefreshCw size={14} aria-hidden="true" />
-            Update
-          </Button>
-        )}
         {updateAvailable && (
           <Button
             variant="ghost"
@@ -157,17 +118,6 @@ export function TopBar() {
           >
             <RefreshCw size={14} aria-hidden="true" />
             {latestVersion ? `Update to ${latestVersion}` : "Update"}
-          </Button>
-        )}
-        {canInstall && (
-          <Button
-            variant="ghost"
-            size="icon"
-            aria-label="Install DataDeck"
-            title="Install DataDeck as an app"
-            onClick={() => void install()}
-          >
-            <Download size={15} aria-hidden="true" />
           </Button>
         )}
         <Button
@@ -230,28 +180,6 @@ export function TopBar() {
       <SettingsDialog open={settingsOpen} onOpenChange={setSettingsOpen} />
       <KeyboardShortcutsDialog open={shortcutsOpen} onOpenChange={setShortcutsOpen} />
 
-      <AlertDialog open={confirmUpdate} onOpenChange={setConfirmUpdate}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Update DataDeck?</AlertDialogTitle>
-            <AlertDialogDescription>
-              Reloading applies the new version. You have unsaved SQL in one or
-              more tabs that will be lost. Save your work first if you need it.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Not now</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={() => {
-                setConfirmUpdate(false);
-                activateUpdate();
-              }}
-            >
-              Reload and update
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
     </header>
   );
 }

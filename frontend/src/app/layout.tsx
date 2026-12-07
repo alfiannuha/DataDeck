@@ -1,4 +1,3 @@
-import { ServiceWorkerRegistration } from "@/components/shared/service-worker-registration";
 import { ThemeProvider } from "@/components/shared/theme-provider";
 import { IconProvider } from "@/components/shared/icon-provider";
 import { RuntimeGate } from "@/components/shared/runtime-gate";
@@ -30,7 +29,6 @@ export default function RootLayout({
           <IconProvider />
           <RuntimeGate>{children}</RuntimeGate>
         </AppProviders>
-        <ServiceWorkerRegistration />
       </body>
     </html>
   );

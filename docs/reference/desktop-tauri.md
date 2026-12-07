@@ -5,8 +5,9 @@ DataDeck also ships as a native desktop app built with **Tauri v2**, on the
 backend; Tauri bundles them into a macOS `.app` (and `.dmg`) with its own window
 and icon — no browser tab, no Node runtime.
 
-> The Web/PWA path on `main` is unchanged. This document covers the desktop
-> variant.
+> DataDeck now ships **desktop-only** on `main`: the app runs as a native Tauri
+> window and the browser/PWA install surface (service worker, web install) has
+> been removed. The Go backend still serves an API; it no longer *is* the UI.
 
 ## Architecture
 
@@ -113,7 +114,7 @@ which Tauri embeds at compile time — no Node server is needed at runtime.
 ## WKWebView compatibility fixes (dogfooding)
 
 These were found using the built `.app` (not dev mode) and fixed at the root
-cause. Each only affects the desktop runtime; the Web/PWA path is unchanged.
+cause.
 
 - **Native macOS menu (Edit shortcuts).** Tauri does not install a menu by
   default, so WKWebView never received ⌘C/⌘V/⌘X/⌘A/⌘Z (a WKWebView only honors
@@ -126,13 +127,13 @@ cause. Each only affects the desktop runtime; the Web/PWA path is unchanged.
   WKWebView. `downloadBlob`/`downloadExport` now open a native **Save** dialog
   (`@tauri-apps/plugin-dialog`) and write bytes with `@tauri-apps/plugin-fs` to
   the user-chosen path. Export dialogs close only after a successful save; a
-  cancelled dialog leaves the dialog open. The Web/PWA keeps the browser download.
+  cancelled dialog leaves the dialog open.
 - **Clipboard.** `copyText` uses `@tauri-apps/plugin-clipboard-manager` in the
   desktop runtime (custom-protocol webviews can restrict `navigator.clipboard`),
   falling back to `navigator.clipboard` on the web.
 - **SQLite file selection.** The connection form gains a desktop-only
   **Browse…** button (native open dialog) beside the database path field; the
-  typed path still works and the button is hidden on the Web/PWA.
+  typed path still works.
 
 Plugins added: `tauri-plugin-dialog`, `tauri-plugin-fs`,
 `tauri-plugin-clipboard-manager` (with scoped capabilities for save/open,

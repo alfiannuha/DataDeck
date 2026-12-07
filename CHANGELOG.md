@@ -3,6 +3,20 @@
 All notable changes to DataDeck are documented here. This project follows
 [Semantic Versioning](https://semver.org/).
 
+## [0.9.0] — 2026-12-07
+
+### Changed
+- **Desktop-only distribution.** DataDeck now runs solely as the native Tauri
+  desktop app on `main`. The browser/PWA install surface was removed: the web
+  install button, service-worker registration, the service-worker "reload to
+  update" flow, and the PWA manifest are gone. The window loads the embedded
+  frontend directly; the Go backend serves the API (and remains usable as a
+  server process), but no longer opens a browser tab.
+
+### Verified
+- Auto-update (backend `/update/check` + `/update/apply`, sidecar replace +
+  re-exec) retains full test coverage and works without the PWA service worker.
+
 ## [0.8.9] — 2026-12-07
 
 ### Fixed

@@ -1,20 +1,14 @@
 import type { Metadata, Viewport } from "next";
 
 /**
- * PWA application metadata. The manifest itself is a plain static file at
- * `public/manifest.json` (PRD §7.1); this module only points at it so Next does
- * not also generate a conflicting manifest.
+ * Document metadata for the desktop app's webview. DataDeck ships as a native
+ * desktop application (Tauri); there is no web/PWA install surface. Only the
+ * window title, description, favicon, and theme colour are provided here.
  */
 export const metadata: Metadata = {
   title: "DataDeck",
-  description: "High performance local-first Web/PWA Database GUI",
+  description: "Local-first database GUI",
   applicationName: "DataDeck",
-  manifest: "/manifest.json",
-  appleWebApp: {
-    capable: true,
-    title: "DataDeck",
-    statusBarStyle: "black-translucent",
-  },
   icons: {
     icon: [
       {
