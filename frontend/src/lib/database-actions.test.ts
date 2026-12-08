@@ -8,6 +8,7 @@ describe("getDatabaseActions (PRF-02/T16/T17 database context menu)", () => {
       "new-query",
       "refresh",
       "reconnect",
+      "create-table",
       "export-sql",
       "import-sql",
       "copy-name",
@@ -17,7 +18,7 @@ describe("getDatabaseActions (PRF-02/T16/T17 database context menu)", () => {
 
   it("enables navigation, reconnect, export and copy", () => {
     const actions = getDatabaseActions({ engine: "postgres" });
-    for (const id of ["new-query", "refresh", "reconnect", "export-sql", "copy-name"]) {
+    for (const id of ["new-query", "refresh", "reconnect", "create-table", "export-sql", "copy-name"]) {
       expect(actions.find((action) => action.id === id)?.disabled).toBe(false);
     }
   });

@@ -153,7 +153,7 @@ type StructureConstraintRequest struct {
 // (PRF-04/Phase 2). Exactly one operation is applied; only the fields for that
 // operation are read.
 type StructureChangeRequest struct {
-	Operation      string                      `json:"operation" binding:"required" enums:"rename_table,add_column,drop_column,alter_column,create_index,drop_index,add_constraint,drop_constraint,drop_table" example:"add_column"`
+	Operation      string                      `json:"operation" binding:"required" enums:"rename_table,add_column,drop_column,alter_column,create_index,drop_index,add_constraint,drop_constraint,drop_table,create_table" example:"add_column"`
 	Database       string                      `json:"database,omitempty"`
 	Schema         string                      `json:"schema,omitempty"`
 	Table          string                      `json:"table" binding:"required" example:"orders"`
@@ -167,6 +167,9 @@ type StructureChangeRequest struct {
 	Constraint     *StructureConstraintRequest `json:"constraint,omitempty"`
 	ConstraintName string                      `json:"constraint_name,omitempty"`
 	ConstraintType string                      `json:"constraint_type,omitempty"`
+	// create_table: full column list and optional primary-key column names.
+	Columns    []StructureColumnRequest `json:"columns,omitempty"`
+	PrimaryKey []string                 `json:"primary_key,omitempty"`
 }
 
 // StructureChangeResult reports how many statements were applied.
@@ -283,6 +286,8 @@ func structureOpSupported(caps model.StructureCapabilities, op string) bool {
 		return caps.DropConstraint
 	case database.OpDropTable:
 		return caps.DropTable
+	case database.OpCreateTable:
+		return caps.CreateTable
 	default:
 		return false
 	}
@@ -305,6 +310,14 @@ func toStructureChange(req StructureChangeRequest, schema string) database.Struc
 	}
 	if req.NewColumn != nil {
 		change.NewColumn = toColumnDefinition(*req.NewColumn)
+	}
+	if len(req.Columns) > 0 {
+		for _, col := range req.Columns {
+			change.Columns = append(change.Columns, *toColumnDefinition(col))
+		}
+	}
+	if len(req.PrimaryKey) > 0 {
+		change.PrimaryKey = append([]string(nil), req.PrimaryKey...)
 	}
 	if req.Index != nil {
 		idx := &database.IndexDefinition{

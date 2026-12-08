@@ -218,6 +218,19 @@ func (h *ConnectionHandler) tableDataError(w http.ResponseWriter, r *http.Reques
 	case errors.Is(err, database.ErrConnection):
 		response.WriteError(w, http.StatusBadGateway, "CONNECTION_ERROR", "unable to connect to the database")
 	default:
+		// A driver-level statement error (e.g. permission denied, missing
+		// relation) is surfaced with its SQLSTATE-derived code and a safe
+		// message instead of an opaque 500, so the UI can explain the cause.
+		var sqlErr *database.SQLError
+		if errors.As(err, &sqlErr) {
+			if sqlErr.Code == "42501" || strings.Contains(strings.ToLower(sqlErr.Message), "permission denied") {
+				response.WriteError(w, http.StatusForbidden, "PERMISSION_DENIED",
+					"the connection's role does not have permission to read this table")
+				return
+			}
+			response.WriteError(w, http.StatusBadRequest, "TABLE_DATA_FAILED", sqlErr.Message)
+			return
+		}
 		writeInternalError(h.logger, w, r, "table_data_failed", err)
 	}
 }

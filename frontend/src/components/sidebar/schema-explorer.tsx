@@ -4,6 +4,7 @@ import { MoreHorizontal, RefreshCw } from "lucide-react";
 import { useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { useConnections } from "@/hooks/use-connections";
 import { useDatabases } from "@/hooks/use-databases";
 import { useOnline } from "@/hooks/use-online";
@@ -24,6 +25,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useCreateDatabaseStore } from "@/store/useCreateDatabaseStore";
+import { useCreateTableStore } from "@/store/useCreateTableStore";
 import { canCreateDatabase } from "@/lib/database-actions";
 import { useDatabaseScriptStore } from "@/store/useDatabaseScriptStore";
 import { useDeleteDatabaseStore } from "@/store/useDeleteDatabaseStore";
@@ -70,6 +72,7 @@ export function SchemaExplorer({
   const online = useOnline();
   const connection = connections?.find((candidate) => candidate.id === connectionId);
   const driver = connection?.driver ?? null;
+  const [search, setSearch] = useState("");
   // Rename-table dialog target (PRF-04/Phase 2). Captured at menu-open time.
   const [renameTarget, setRenameTarget] = useState<{
     schema: string;
@@ -145,6 +148,14 @@ export function SchemaExplorer({
     if (!connectionId) return null;
     const selected = useConnectionStore.getState().activeDatabaseByConnection[connectionId];
     return selected || connection?.database_name || null;
+  }
+
+  // Default schema for a new table: PostgreSQL/SQL Server use "public"/"dbo",
+  // MySQL/SQLite have no schema level (empty).
+  function schemaForCreation(): string | null {
+    if (driver === "postgres") return "public";
+    if (driver === "sqlserver") return "dbo";
+    return null;
   }
 
   const handleCountRows: DatabaseTableAction = (schema, table, database) =>
@@ -251,6 +262,15 @@ export function SchemaExplorer({
             copied ? "Database name copied" : "Copy failed",
           ),
         );
+        return;
+      case "create-table":
+        useCreateTableStore.getState().open({
+          connectionId: connectionId ?? "",
+          connectionName: connection?.name ?? "connection",
+          database,
+          schema: schemaForCreation(),
+          engine: driver ?? "",
+        });
         return;
       case "export-sql":
         // Explicit database target captured at menu-open time (T17). Never the
@@ -522,6 +542,25 @@ export function SchemaExplorer({
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
+                <DropdownMenuItem
+                  data-testid="schema-create-table"
+                  onSelect={() => {
+                    const db = activeDatabaseForImport();
+                    if (!db) {
+                      showNotice("error", "Select a database first, then Create Table.");
+                      return;
+                    }
+                    useCreateTableStore.getState().open({
+                      connectionId: connectionId ?? "",
+                      connectionName: connection?.name ?? "connection",
+                      database: db,
+                      schema: schemaForCreation(),
+                      engine: driver ?? "",
+                    });
+                  }}
+                >
+                  Create Table…
+                </DropdownMenuItem>
                 {canCreateDatabase(driver ?? undefined) && (
                   <DropdownMenuItem
                     data-testid="schema-create-database"
@@ -577,6 +616,19 @@ export function SchemaExplorer({
         </div>
       </div>
 
+      {connectionId ? (
+        <div className="px-2 pb-1">
+          <Input
+            aria-label="Search tables and databases"
+            placeholder="Search tables/databases…"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            data-testid="schema-search"
+            className="h-7 text-xs"
+          />
+        </div>
+      ) : null}
+
       <div className="px-2 pb-2">
         {!connectionId ? (
           <p className="px-1 text-xs text-muted-foreground">
@@ -586,6 +638,7 @@ export function SchemaExplorer({
           <DatabaseExplorer
             connectionId={connectionId}
             engine={driver ?? undefined}
+            filter={search}
             onSelectDatabase={setActiveDatabase}
             onCountRows={handleCountRows}
             onCopyDdl={handleCopyDdl}
@@ -612,6 +665,7 @@ export function SchemaExplorer({
             databases={query.data ?? []}
             connectionId={connectionId}
             engine={driver ?? undefined}
+            filter={search}
             onCountRows={(schema, table) => handleCountRows(schema, table, "")}
             onOpenTableData={(schema, table, database) =>
               handleOpenTableData(schema, table, database)
@@ -677,6 +731,7 @@ export const DATABASE_BATCH_SIZE = 50;
 function DatabaseExplorer({
   connectionId,
   engine,
+  filter = "",
   onSelectDatabase,
   onCountRows,
   onCopyDdl,
@@ -686,6 +741,7 @@ function DatabaseExplorer({
 }: {
   connectionId: string;
   engine?: string;
+  filter?: string;
   onSelectDatabase: (connectionId: string, database: string | null) => void;
   onCountRows?: DatabaseTableAction;
   onCopyDdl?: DatabaseTableAction;
@@ -721,8 +777,15 @@ function DatabaseExplorer({
     return <p className="px-1 text-xs text-muted-foreground">No databases found.</p>;
   }
 
-  const shown = list.slice(0, visible);
-  const remaining = list.length - shown.length;
+  const needle = filter.trim().toLowerCase();
+  const filtered = needle
+    ? list.filter((d) => (d.name ?? "").toLowerCase().includes(needle))
+    : list;
+  if (filtered.length === 0) {
+    return <p className="px-1 text-xs text-muted-foreground">No databases match “{filter}”.</p>;
+  }
+  const shown = filtered.slice(0, visible);
+  const remaining = filtered.length - shown.length;
   return (
     <ul aria-label="Databases" className="flex flex-col gap-0.5 py-1">
       {shown.map((database) => (

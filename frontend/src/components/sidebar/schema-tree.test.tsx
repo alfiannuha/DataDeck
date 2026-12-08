@@ -84,3 +84,29 @@ describe("TreeRow label rendering", () => {
     );
   });
 });
+
+describe("SchemaTree search filter", () => {
+  function tree() {
+    return [
+      {
+        name: "app",
+        tables: [
+          { schema: "", name: "users", type: "BASE TABLE", columns: [] },
+          { schema: "", name: "orders", type: "BASE TABLE", columns: [] },
+        ],
+      },
+    ] as never;
+  }
+
+  it("shows only matching tables when a filter is set", () => {
+    render(<SchemaTree databases={tree()} connectionId="c1" filter="user" />);
+    expect(screen.queryByText("users")).toBeInTheDocument();
+    expect(screen.queryByText("orders")).not.toBeInTheDocument();
+  });
+
+  it("shows all tables when the filter is empty", () => {
+    render(<SchemaTree databases={tree()} connectionId="c1" filter="" />);
+    expect(screen.queryByText("users")).toBeInTheDocument();
+    expect(screen.queryByText("orders")).toBeInTheDocument();
+  });
+});

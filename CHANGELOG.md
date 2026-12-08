@@ -3,6 +3,25 @@
 All notable changes to DataDeck are documented here. This project follows
 [Semantic Versioning](https://semver.org/).
 
+## [0.9.2] — 2026-12-08
+
+### Added
+- **Create Table (manual UI).** The Schema **⋯** menu and the database context
+  menu now offer **Create Table…**: a dialog to define a table by name and
+  columns (name, type, nullable, primary key, default) without writing SQL. It
+  emits a validated `CREATE TABLE` through the existing schema-change endpoint
+  for PostgreSQL, MySQL and SQLite.
+- **Search tables & databases.** A search box in the Schema panel filters
+  tables (and, for server-level connections, the database list) by name so large
+  schemas are quick to navigate.
+
+### Fixed
+- **"Unable to load table data … INTERNAL_ERROR"** now returns an actionable
+  error. A role lacking `SELECT` on a table (SQLSTATE 42501) yields a clear
+  `403 PERMISSION_DENIED` ("the connection's role does not have permission to
+  read this table") instead of an opaque 500; other driver statement errors
+  surface as `TABLE_DATA_FAILED` with their safe message.
+
 ## [0.9.1] — 2026-12-07
 
 ### Fixed

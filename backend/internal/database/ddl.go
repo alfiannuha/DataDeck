@@ -26,6 +26,7 @@ const (
 	OpAddConstraint  = "add_constraint"
 	OpDropConstraint = "drop_constraint"
 	OpDropTable      = "drop_table"
+	OpCreateTable    = "create_table"
 )
 
 // ErrInvalidStructureChange marks a schema-change request that failed client-side
@@ -91,6 +92,9 @@ type StructureChange struct {
 	Constraint     *ConstraintDefinition
 	ConstraintName string
 	ConstraintType string
+	// create_table: column list and optional primary key column names.
+	Columns    []ColumnDefinition
+	PrimaryKey []string
 }
 
 // changeError marks a client-side (validation) problem with a change request.
@@ -112,7 +116,7 @@ func StructureCapabilitiesFor(driver model.Driver) model.StructureCapabilities {
 		return model.StructureCapabilities{
 			RenameTable: true, AddColumn: true, DropColumn: true, AlterColumn: true,
 			CreateIndex: true, DropIndex: true, AddConstraint: true, DropConstraint: true,
-			PartialIndex: true, IndexMethod: true, DropTable: true,
+			PartialIndex: true, IndexMethod: true, DropTable: true, CreateTable: true,
 		}
 	case model.DriverMySQL:
 		// MySQL DDL implicitly commits, so a multi-statement change is not
@@ -120,7 +124,7 @@ func StructureCapabilitiesFor(driver model.Driver) model.StructureCapabilities {
 		return model.StructureCapabilities{
 			RenameTable: true, AddColumn: true, DropColumn: true, AlterColumn: true,
 			CreateIndex: true, DropIndex: true, AddConstraint: true, DropConstraint: true,
-			PartialIndex: false, IndexMethod: false, DropTable: true,
+			PartialIndex: false, IndexMethod: false, DropTable: true, CreateTable: true,
 		}
 	case model.DriverSQLite:
 		// SQLite cannot alter column definitions or add table constraints; those
@@ -128,7 +132,7 @@ func StructureCapabilitiesFor(driver model.Driver) model.StructureCapabilities {
 		return model.StructureCapabilities{
 			RenameTable: true, AddColumn: true, DropColumn: true, AlterColumn: false,
 			CreateIndex: true, DropIndex: true, AddConstraint: false, DropConstraint: false,
-			PartialIndex: true, IndexMethod: false, DropTable: true,
+			PartialIndex: true, IndexMethod: false, DropTable: true, CreateTable: true,
 		}
 	default:
 		return model.StructureCapabilities{}
@@ -158,6 +162,8 @@ func buildStructureStatements(driver model.Driver, quote string, c StructureChan
 		return buildDropConstraint(driver, quote, c)
 	case OpDropTable:
 		return buildDropTable(quote, c)
+	case OpCreateTable:
+		return buildCreateTable(driver, quote, c)
 	default:
 		return nil, invalidChange("unknown structure operation %q", c.Operation)
 	}
@@ -415,6 +421,37 @@ func buildDropConstraint(driver model.Driver, quote string, c StructureChange) (
 }
 
 // columnDDL renders `"name" type [NOT NULL] [DEFAULT ...]`.
+// buildCreateTable renders a CREATE TABLE with an explicit column list and an
+// optional composite PRIMARY KEY. Identifiers are quoted; types/defaults reuse
+// the same validation as ADD COLUMN. Empty column list is rejected.
+func buildCreateTable(driver model.Driver, quote string, c StructureChange) ([]string, error) {
+	if strings.TrimSpace(c.Table) == "" {
+		return nil, invalidChange("table name is required")
+	}
+	if len(c.Columns) == 0 {
+		return nil, invalidChange("at least one column is required")
+	}
+	defs := make([]string, 0, len(c.Columns)+1)
+	for i := range c.Columns {
+		def, err := columnDDL(quote, c.Columns[i])
+		if err != nil {
+			return nil, err
+		}
+		defs = append(defs, def)
+	}
+	if len(c.PrimaryKey) > 0 {
+		pk := make([]string, len(c.PrimaryKey))
+		for i, name := range c.PrimaryKey {
+			pk[i] = quoteIdentifier(quote, name)
+		}
+		defs = append(defs, "PRIMARY KEY ("+strings.Join(pk, ", ")+")")
+	}
+	// SQL Server requires the schema-qualified name; others accept it too.
+	_ = driver
+	stmt := "CREATE TABLE " + qualifiedTable(quote, c.Schema, c.Table) + " (\n  " + strings.Join(defs, ",\n  ") + "\n)"
+	return []string{stmt}, nil
+}
+
 func columnDDL(quote string, col ColumnDefinition) (string, error) {
 	if strings.TrimSpace(col.Name) == "" || strings.TrimSpace(col.Type) == "" {
 		return "", invalidChange("column name and type are required")

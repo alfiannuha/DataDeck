@@ -60,6 +60,7 @@ export function SchemaTree({
   databases,
   connectionId,
   engine,
+  filter = "",
   onCountRows,
   onCopyDdl,
   onOpenTableData,
@@ -69,6 +70,7 @@ export function SchemaTree({
   databases: DatabaseSchemaTree[];
   connectionId: string;
   engine?: string;
+  filter?: string;
   onCountRows?: TableActionHandler;
   onCopyDdl?: TableActionHandler;
   /** Opens a Table Data tab; receives the owning database context. */
@@ -86,6 +88,7 @@ export function SchemaTree({
           database={database}
           depth={0}
           engine={engine}
+          filter={filter}
           onCountRows={onCountRows}
           onCopyDdl={onCopyDdl}
           onOpenTableData={onOpenTableData}
@@ -105,6 +108,7 @@ const DatabaseNode = memo(function DatabaseNode({
   database,
   depth,
   engine,
+  filter = "",
   onCountRows,
   onCopyDdl,
   onOpenTableData,
@@ -114,6 +118,7 @@ const DatabaseNode = memo(function DatabaseNode({
   database: DatabaseSchemaTree;
   depth: number;
   engine?: string;
+  filter?: string;
   onCountRows?: TableActionHandler;
   onCopyDdl?: TableActionHandler;
   onOpenTableData?: (schema: string, table: string, database: string) => void;
@@ -122,9 +127,17 @@ const DatabaseNode = memo(function DatabaseNode({
 }) {
   const [open, setOpen] = useState(true);
   const [menuOpen, setMenuOpen] = useState(false);
-  const schemas = database.schemas ?? [];
-  const tables = database.tables ?? [];
+  const needle = filter.trim().toLowerCase();
+  const match = (name?: string) => !needle || (name ?? "").toLowerCase().includes(needle);
+  const schemas = (database.schemas ?? [])
+    .map((sc) => ({ ...sc, tables: (sc.tables ?? []).filter((t) => match(t.name)) }))
+    .filter((sc) => match(sc.name) || sc.tables.length > 0);
+  const tables = (database.tables ?? []).filter((t) => match(t.name));
   const childCount = schemas.length + tables.length;
+  // Hide a database node that has no matches at all when searching.
+  if (needle && !match(database.name) && childCount === 0) {
+    return null;
+  }
   const databaseName = database.name ?? "";
   const secondary =
     schemas.length > 0

@@ -3401,6 +3401,8 @@ export interface components {
             column?: components["schemas"]["handler.StructureColumnRequest"];
             /** @example status */
             column_name?: string;
+            /** @description create_table: full column list and optional primary-key column names. */
+            columns?: components["schemas"]["handler.StructureColumnRequest"][];
             constraint?: components["schemas"]["handler.StructureConstraintRequest"];
             constraint_name?: string;
             constraint_type?: string;
@@ -3416,7 +3418,8 @@ export interface components {
              * @example add_column
              * @enum {string}
              */
-            operation: "rename_table" | "add_column" | "drop_column" | "alter_column" | "create_index" | "drop_index" | "add_constraint" | "drop_constraint" | "drop_table";
+            operation: "rename_table" | "add_column" | "drop_column" | "alter_column" | "create_index" | "drop_index" | "add_constraint" | "drop_constraint" | "drop_table" | "create_table";
+            primary_key?: string[];
             schema?: string;
             /** @example orders */
             table: string;
@@ -3611,6 +3614,11 @@ export interface components {
             add_constraint?: boolean;
             alter_column?: boolean;
             create_index?: boolean;
+            /**
+             * @description CreateTable reports whether a new table can be created with an explicit
+             *     column list (used by the manual Create Table UI). All engines support it.
+             */
+            create_table?: boolean;
             drop_column?: boolean;
             drop_constraint?: boolean;
             drop_index?: boolean;

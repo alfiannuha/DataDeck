@@ -518,6 +518,13 @@ components:
         column_name:
           example: status
           type: string
+        columns:
+          description: 'create_table: full column list and optional primary-key column
+            names.'
+          items:
+            $ref: '#/components/schemas/handler.StructureColumnRequest'
+          type: array
+          uniqueItems: false
         constraint:
           $ref: '#/components/schemas/handler.StructureConstraintRequest'
         constraint_name:
@@ -551,8 +558,14 @@ components:
           - add_constraint
           - drop_constraint
           - drop_table
+          - create_table
           example: add_column
           type: string
+        primary_key:
+          items:
+            type: string
+          type: array
+          uniqueItems: false
         schema:
           type: string
         table:
@@ -913,6 +926,11 @@ components:
         alter_column:
           type: boolean
         create_index:
+          type: boolean
+        create_table:
+          description: |-
+            CreateTable reports whether a new table can be created with an explicit
+            column list (used by the manual Create Table UI). All engines support it.
           type: boolean
         drop_column:
           type: boolean

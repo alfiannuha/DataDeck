@@ -36,6 +36,9 @@ type StructureCapabilities struct {
 	IndexMethod    bool `json:"index_method"`
 	// DropTable reports whether a base table may be dropped (all engines).
 	DropTable bool `json:"drop_table"`
+	// CreateTable reports whether a new table can be created with an explicit
+	// column list (used by the manual Create Table UI). All engines support it.
+	CreateTable bool `json:"create_table"`
 }
 
 // StructureColumn is the canonical column metadata for the structure endpoint.

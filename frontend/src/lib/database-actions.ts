@@ -18,6 +18,7 @@ export type DatabaseActionId =
   | "reconnect"
   | "import-sql"
   | "export-sql"
+  | "create-table"
   | "copy-name"
   | "delete-database";
 
@@ -51,10 +52,15 @@ export function getDatabaseActions(
     { id: "refresh", label: "Refresh Database", disabled: false },
     { id: "reconnect", label: "Reconnect", disabled: false },
     {
+      id: "create-table",
+      label: "Create Table…",
+      disabled: false,
+      separatorBefore: true,
+    },
+    {
       id: "export-sql",
       label: "Export SQL",
       disabled: false,
-      separatorBefore: true,
     },
     {
       id: "import-sql",
