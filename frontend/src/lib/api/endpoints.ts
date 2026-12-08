@@ -3,6 +3,7 @@ import {
   apiFetchDownload,
   apiFetchForm,
   apiFetchMeta,
+  type DownloadProgress,
   type DownloadResult,
   type Paginated,
 } from "@/lib/api-client";
@@ -178,6 +179,23 @@ export function listDatabases(
   return apiFetch<DatabaseInfo[]>(
     `/connections/${encodeURIComponent(connectionId)}/databases`,
     { signal },
+  );
+}
+
+/** Create an empty database (PostgreSQL/MySQL) for a connection's server. */
+export function createDatabase(
+  connectionId: string,
+  name: string,
+  signal?: AbortSignal,
+): Promise<DatabaseInfo> {
+  return apiFetch<DatabaseInfo>(
+    `/connections/${encodeURIComponent(connectionId)}/databases`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name }),
+      signal,
+    },
   );
 }
 
@@ -460,6 +478,7 @@ export function exportDatabase(
   connectionId: string,
   params: { database?: string | null; mode: DatabaseExportMode },
   signal?: AbortSignal,
+  onProgress?: (progress: DownloadProgress) => void,
 ): Promise<DownloadResult> {
   return apiFetchDownload(
     `/connections/${encodeURIComponent(connectionId)}/database-export`,
@@ -471,6 +490,7 @@ export function exportDatabase(
       }),
       signal,
     },
+    onProgress,
   );
 }
 

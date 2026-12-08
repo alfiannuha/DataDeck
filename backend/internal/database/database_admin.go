@@ -104,3 +104,38 @@ func (m *Manager) DatabaseExists(ctx context.Context, id string, execCfg Config,
 		return false, fmt.Errorf("%w: database existence check for %s", ErrNotImplemented, execCfg.Driver)
 	}
 }
+
+// CreateDatabaseSupported reports whether CREATE DATABASE is implemented for a
+// driver. PostgreSQL and MySQL create an empty database an import can restore
+// into; SQLite is a local file and is deliberately unsupported here.
+func CreateDatabaseSupported(driver model.Driver) bool {
+	return driver == model.DriverPostgres || driver == model.DriverMySQL
+}
+
+// CreateDatabase executes `CREATE DATABASE <quoted name>` on the pool for
+// execCfg (a maintenance/bootstrap database where the engine requires it, e.g.
+// PostgreSQL connects to "postgres"). The identifier is dialect-quoted; the
+// engine enforces privileges. The caller verifies existence afterwards with
+// DatabaseExists so success is never assumed from the statement alone.
+func (m *Manager) CreateDatabase(ctx context.Context, id string, execCfg Config, target string) error {
+	connector, ok := m.connectors[execCfg.Driver]
+	if !ok {
+		return fmt.Errorf("%w: %s", ErrUnsupportedDriver, execCfg.Driver)
+	}
+	if !CreateDatabaseSupported(execCfg.Driver) {
+		return fmt.Errorf("%w: create database for %s", ErrNotImplemented, execCfg.Driver)
+	}
+	quote := connector.Capabilities().IdentifierQuote
+	if quote == "" {
+		quote = `"`
+	}
+	statement := "CREATE DATABASE " + quoteIdentifier(quote, target)
+	db, err := m.Open(ctx, id, execCfg)
+	if err != nil {
+		return err
+	}
+	if _, err := db.ExecContext(ctx, statement); err != nil {
+		return fmt.Errorf("%w: %w", ErrDatabaseDropFailed, normalizeRestoreError(execCfg.Driver, err))
+	}
+	return nil
+}

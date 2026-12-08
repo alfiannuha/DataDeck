@@ -249,6 +249,15 @@ components:
       - driver
       - name
       type: object
+    handler.DatabaseCreateRequest:
+      properties:
+        name:
+          description: |-
+            Name is the new database name (required). It is identifier-quoted and the
+            engine enforces its own naming rules.
+          example: appdb
+          type: string
+      type: object
     handler.DatabaseDeletePreflight:
       properties:
         connection_id:
@@ -1932,6 +1941,78 @@ paths:
       summary: List selectable databases
       tags:
       - schema
+    post:
+      description: Creates an empty database on the connection's server (PostgreSQL/MySQL).
+        Used to provision a target before importing a DataDeck SQL artifact. The name
+        is dialer-quoted; existence is verified before reporting success. SQLite is
+        a local file and is not supported here.
+      parameters:
+      - description: Connection id
+        in: path
+        name: id
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/handler.DatabaseCreateRequest'
+              description: New database
+              summary: body
+        description: New database
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                allOf:
+                - $ref: '#/components/schemas/data'
+                properties:
+                  data: {}
+                  error:
+                    $ref: '#/components/schemas/response.APIError'
+                  meta:
+                    additionalProperties: {}
+                    type: object
+                  success:
+                    type: boolean
+                type: object
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/response.ErrorEnvelope'
+          description: Bad Request
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/response.ErrorEnvelope'
+          description: Not Found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/response.ErrorEnvelope'
+          description: Conflict
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/response.ErrorEnvelope'
+          description: Not Implemented
+        "502":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/response.ErrorEnvelope'
+          description: Bad Gateway
+      summary: Create an empty database
+      tags:
+      - database
   /connections/{id}/databases/{database}/delete:
     post:
       description: Executes DROP DATABASE for the exact preflighted target after re-validating

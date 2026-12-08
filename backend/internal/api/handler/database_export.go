@@ -1,13 +1,12 @@
 package handler
 
 import (
-	"bufio"
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
-	"os"
 	"strings"
 	"time"
 
@@ -89,27 +88,20 @@ func (h *ConnectionHandler) DatabaseExport(w http.ResponseWriter, r *http.Reques
 		Excluded:    []string{"views", "sequences", "triggers", "functions", "extensions"},
 	}
 
-	// Spool to a temp file so a mid-export failure still returns a JSON envelope
-	// rather than a truncated download.
-	tmp, err := os.CreateTemp("", "datadeck-dbexport-*")
-	if err != nil {
-		h.internalError(w, r, "create_dbexport_temp", err)
-		return
-	}
-	defer func() { _ = os.Remove(tmp.Name()) }()
-	bufw := bufio.NewWriter(tmp)
-
-	if err := dbscript.Export(ctx, bufw, manifest, source); err != nil {
+	// Pre-flight the table list and structure BEFORE writing the response body, so
+	// the common failure modes (connection error, unsupported engine) still return
+	// a JSON error envelope instead of a truncated download. The structure read is
+	// a bounded catalog pass (no data), and it is cached on the source so the data
+	// phase does not re-introspect.
+	if _, err := source.Tables(ctx); err != nil {
 		h.databaseScriptError(w, r, err, "database_export_failed")
 		return
 	}
-	if err := bufw.Flush(); err != nil {
-		h.databaseScriptError(w, r, err, "database_export_flush")
-		return
-	}
-	if _, err := tmp.Seek(0, io.SeekStart); err != nil {
-		h.internalError(w, r, "rewind_dbexport_temp", err)
-		return
+	if mode != dbscript.ModeData {
+		if _, err := source.Structures(ctx); err != nil {
+			h.databaseScriptError(w, r, err, "database_export_failed")
+			return
+		}
 	}
 
 	filename := sanitizeFilenamePart(effectiveDatabase) + "_" + string(mode) + "_" +
@@ -118,11 +110,46 @@ func (h *ConnectionHandler) DatabaseExport(w http.ResponseWriter, r *http.Reques
 	w.Header().Set("Content-Disposition", `attachment; filename="`+filename+`"`)
 	w.Header().Set("Cache-Control", "no-store")
 	w.WriteHeader(http.StatusOK)
-	if _, err := io.Copy(w, tmp); err != nil {
-		h.logger.Warn("database_export_response_write",
+
+	// Stream directly to the client, flushing after each chunk so the download
+	// starts immediately and the UI can show live progress instead of a spinner
+	// that looks hung. A mid-stream failure truncates the file (the bytes already
+	// sent are valid SQL up to that point); the client sees a short read.
+	flusher, _ := w.(http.Flusher)
+	pw := &progressWriter{w: w, flusher: flusher}
+	if err := dbscript.Export(ctx, pw, manifest, source); err != nil {
+		h.logger.Warn("database_export_stream_interrupted",
 			slog.String("request_id", chimiddleware.GetReqID(r.Context())),
+			slog.Int64("bytes", pw.bytes),
 			slog.String("error", err.Error()),
 		)
+		return
+	}
+	pw.Flush()
+}
+
+// progressWriter flushes to the underlying ResponseWriter periodically so a
+// large export is delivered incrementally (TTFB is immediate) and counts bytes
+// for logging. Flushing every ~32 KiB keeps syscall overhead low while making the
+// stream visibly progressive to the client.
+type progressWriter struct {
+	w       io.Writer
+	flusher http.Flusher
+	bytes   int64
+}
+
+func (p *progressWriter) Write(b []byte) (int, error) {
+	n, err := p.w.Write(b)
+	p.bytes += int64(n)
+	if p.flusher != nil && p.bytes%32768 < int64(n) {
+		p.flusher.Flush()
+	}
+	return n, err
+}
+
+func (p *progressWriter) Flush() {
+	if p.flusher != nil {
+		p.flusher.Flush()
 	}
 }
 
@@ -134,13 +161,53 @@ type databaseScriptSource struct {
 	driver  string
 	// only, when set, restricts the export to a single relation (table scope).
 	only *dbscript.TableRef
+	// meta caches one full introspection so data export does not re-introspect
+	// the whole database per table (the previous O(N^2) behaviour).
+	meta []model.Database
+	// structs caches pre-read table structures (preflight) for reuse.
+	structs []model.TableStructure
+}
+
+// Structures pre-reads and caches every table structure (used for preflight and
+// reused by Export so structure is not fetched twice).
+func (s *databaseScriptSource) Structures(ctx context.Context) ([]model.TableStructure, error) {
+	if s.structs != nil {
+		return s.structs, nil
+	}
+	refs, err := s.Tables(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]model.TableStructure, 0, len(refs))
+	for _, ref := range refs {
+		st, err := s.handler.manager.TableStructure(ctx, s.id, s.cfg, ref.Schema, ref.Name)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, st)
+	}
+	s.structs = out
+	return out, nil
+}
+
+// ensureMeta performs the database introspection once and caches it.
+func (s *databaseScriptSource) ensureMeta(ctx context.Context) ([]model.Database, error) {
+	if s.meta != nil {
+		return s.meta, nil
+	}
+	databases, err := s.handler.manager.Introspect(ctx, s.id, s.cfg)
+	if err != nil {
+		return nil, err
+	}
+	s.meta = databases
+	return databases, nil
 }
 
 func (s *databaseScriptSource) Tables(ctx context.Context) ([]dbscript.TableRef, error) {
 	if s.only != nil {
 		return []dbscript.TableRef{*s.only}, nil
 	}
-	databases, err := s.handler.manager.Introspect(ctx, s.id, s.cfg)
+	databases, err := s.ensureMeta(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -148,15 +215,25 @@ func (s *databaseScriptSource) Tables(ctx context.Context) ([]dbscript.TableRef,
 }
 
 func (s *databaseScriptSource) Structure(ctx context.Context, ref dbscript.TableRef) (model.TableStructure, error) {
+	// Reuse cached structures when preflight already read them; otherwise fetch.
+	if s.structs != nil {
+		for _, st := range s.structs {
+			if st.Table == ref.Name && (ref.Schema == "" || st.Schema == ref.Schema) {
+				return st, nil
+			}
+		}
+	}
 	return s.handler.manager.TableStructure(ctx, s.id, s.cfg, ref.Schema, ref.Name)
 }
 
 func (s *databaseScriptSource) Data(ctx context.Context, ref dbscript.TableRef, w io.Writer) error {
-	req := model.TableExportRequest{
-		Database: s.cfg.Database,
-		Schema:   ref.Schema,
-		Table:    ref.Name,
-		Format:   "sql",
+	databases, err := s.ensureMeta(ctx)
+	if err != nil {
+		return err
+	}
+	entry := findBaseTable(databases, ref.Schema, ref.Name)
+	if entry == nil {
+		return fmt.Errorf("%w: %s", database.ErrTableNotFound, qualifiedTableLabel(ref.Schema, ref.Name))
 	}
 	sink := export.NewSQL(w, export.SQLOptions{
 		Driver:      s.driver,
@@ -164,7 +241,43 @@ func (s *databaseScriptSource) Data(ctx context.Context, ref dbscript.TableRef, 
 		Table:       ref.Name,
 		Transaction: false,
 	})
-	return s.handler.manager.ExportTable(ctx, s.id, s.cfg, req, sink)
+	refMeta := database.TableExportRef{
+		Schema:     ref.Schema,
+		Table:      ref.Name,
+		ObjectType: entry.Type,
+		Columns:    entry.Columns,
+	}
+	return s.handler.manager.StreamTableRows(ctx, s.id, s.cfg, refMeta, sink)
+}
+
+// findBaseTable resolves a base table by schema/name from an introspection tree.
+func findBaseTable(databases []model.Database, schema, name string) *model.Table {
+	for i := range databases {
+		db := &databases[i]
+		for si := range db.Schemas {
+			if schema != "" && db.Schemas[si].Name != schema {
+				continue
+			}
+			for ti := range db.Schemas[si].Tables {
+				if db.Schemas[si].Tables[ti].Name == name {
+					return &db.Schemas[si].Tables[ti]
+				}
+			}
+		}
+		for ti := range db.Tables {
+			if db.Tables[ti].Name == name {
+				return &db.Tables[ti]
+			}
+		}
+	}
+	return nil
+}
+
+func qualifiedTableLabel(schema, table string) string {
+	if schema == "" {
+		return table
+	}
+	return schema + "." + table
 }
 
 // collectBaseTables flattens an introspection tree to its base tables.

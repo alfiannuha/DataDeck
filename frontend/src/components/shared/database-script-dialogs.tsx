@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { Loader2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -49,35 +50,71 @@ export function DatabaseScriptDialogs() {
   );
 }
 
+function formatBytes(n: number): string {
+  if (n < 1024) return `${n} B`;
+  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
+  return `${(n / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+type ExportStage = "preparing" | "exporting" | "saving";
+
 function DatabaseExportDialogBody({ target }: { target: DatabaseScriptTarget }) {
   const close = useDatabaseScriptStore((state) => state.close);
   const [mode, setMode] = useState<DatabaseExportMode>("schema_data");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [stage, setStage] = useState<ExportStage>("preparing");
+  const [progress, setProgress] = useState<{ received: number; total: number } | null>(null);
+  const [elapsed, setElapsed] = useState(0);
   const busyRef = useRef(false);
+  const startedAt = useRef<number>(0);
+  const timer = useRef<number | null>(null);
+
+  function startTimer() {
+    startedAt.current = Date.now();
+    setElapsed(0);
+    if (timer.current) window.clearInterval(timer.current);
+    timer.current = window.setInterval(
+      () => setElapsed(Math.floor((Date.now() - startedAt.current) / 1000)),
+      1000,
+    );
+  }
+  function stopTimer() {
+    if (timer.current) window.clearInterval(timer.current);
+    timer.current = null;
+  }
 
   async function submit() {
     if (busyRef.current) return;
     busyRef.current = true;
     setBusy(true);
     setError(null);
+    setProgress(null);
+    setStage("preparing");
+    startTimer();
     try {
-      const result = await exportDatabase(target.connectionId, {
-        database: target.database,
-        mode,
-      });
+      setStage("exporting");
+      const result = await exportDatabase(
+        target.connectionId,
+        { database: target.database, mode },
+        undefined,
+        (p) => setProgress({ received: p.received, total: p.total }),
+      );
+      setStage("saving");
       const filename =
         result.filename ??
         `${sanitizeFilenamePart(target.database, "database")}_${mode}.sql`;
       const saved = await downloadBlob(result.blob, filename);
       busyRef.current = false;
       setBusy(false);
+      stopTimer();
       if (saved) close();
       return;
     } catch (cause) {
       setError(mutationErrorMessage(cause, "Export failed."));
       busyRef.current = false;
       setBusy(false);
+      stopTimer();
     }
   }
 
@@ -116,6 +153,51 @@ function DatabaseExportDialogBody({ target }: { target: DatabaseScriptTarget }) 
             </label>
           ))}
         </fieldset>
+
+        {busy ? (
+          <div
+            className="flex flex-col gap-2 rounded border border-border bg-muted/40 p-3 text-xs"
+            role="status"
+            aria-live="polite"
+            data-testid="database-export-progress"
+          >
+            <div className="flex items-center gap-2 text-foreground">
+              <Loader2 size={13} className="animate-spin text-info" aria-hidden="true" />
+              <span className="font-medium">
+                {stage === "preparing"
+                  ? "Preparing export…"
+                  : stage === "exporting"
+                    ? "Generating SQL script…"
+                    : "Saving file…"}
+              </span>
+              <span className="ml-auto tabular-nums text-muted-foreground">{elapsed}s</span>
+            </div>
+            {stage === "exporting" ? (
+              progress && progress.total > 0 ? (
+                <div className="flex flex-col gap-1">
+                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-border">
+                    <div
+                      className="h-full rounded-full bg-primary transition-all"
+                      style={{ width: `${Math.min(100, Math.round((progress.received / progress.total) * 100))}%` }}
+                    />
+                  </div>
+                  <span className="text-muted-foreground">
+                    {formatBytes(progress.received)} / {formatBytes(progress.total)}
+                  </span>
+                </div>
+              ) : (
+                <span className="text-muted-foreground">
+                  {progress && progress.received > 0
+                    ? `${formatBytes(progress.received)} written…`
+                    : "Reading tables and writing rows… this can take a while for large databases."}
+                </span>
+              )
+            ) : null}
+            <span className="text-subtle-foreground">
+              Exporting {target.database} · {mode === "schema" ? "schema only" : mode === "data" ? "data only" : "schema + data"}
+            </span>
+          </div>
+        ) : null}
 
         {error ? (
           <p role="alert" className="text-xs text-destructive" data-testid="database-export-error">
@@ -199,9 +281,18 @@ function DatabaseRestoreDialogBody({ target }: { target: DatabaseScriptTarget })
           <DialogDescription>
             {stage === "done"
               ? "The restore was applied atomically."
-              : "Restores a DataDeck SQL export into an empty compatible database. Nothing is overwritten."}
+              : "Imports a DataDeck SQL export into this empty database. Nothing is overwritten."}
           </DialogDescription>
         </DialogHeader>
+
+        {stage === "upload" ? (
+          <p className="rounded border border-border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
+            The target database <span className="text-foreground">{target.database}</span> must
+            be empty. To import into a brand-new database, first use
+            <span className="text-foreground"> Create Database…</span> (Schema menu),
+            then import here.
+          </p>
+        ) : null}
 
         {stage === "upload" ? (
           <label className="flex flex-col gap-1">

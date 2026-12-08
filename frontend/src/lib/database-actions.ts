@@ -82,3 +82,11 @@ export function getDatabaseActions(
     },
   ];
 }
+
+/**
+ * Server-level action offered outside any database node (e.g. the connection
+ * header): provisioning an empty database. Only PostgreSQL/MySQL support it.
+ */
+export function canCreateDatabase(engine?: string): boolean {
+  return engine === "postgres" || engine === "mysql";
+}

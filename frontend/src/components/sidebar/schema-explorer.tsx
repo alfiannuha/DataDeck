@@ -1,6 +1,6 @@
 "use client";
 
-import { RefreshCw } from "lucide-react";
+import { MoreHorizontal, RefreshCw } from "lucide-react";
 import { useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -16,6 +16,15 @@ import { copyText } from "@/lib/clipboard";
 import { queryKeys } from "@/lib/query-keys";
 import { useQueryClient } from "@tanstack/react-query";
 import { useConnectionStore } from "@/store/useConnectionStore";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { useCreateDatabaseStore } from "@/store/useCreateDatabaseStore";
+import { canCreateDatabase } from "@/lib/database-actions";
 import { useDatabaseScriptStore } from "@/store/useDatabaseScriptStore";
 import { useDeleteDatabaseStore } from "@/store/useDeleteDatabaseStore";
 import { useExportStore } from "@/store/useExportStore";
@@ -127,6 +136,15 @@ export function SchemaExplorer({
     setNotice({ kind, text });
     if (noticeTimer.current) window.clearTimeout(noticeTimer.current);
     noticeTimer.current = window.setTimeout(() => setNotice(null), 2500);
+  }
+
+  // The database a header-level Import/Export applies to: the explorer's current
+  // selection, else the profile's fixed database. Returns null when neither is
+  // set (server-level connection with no database chosen).
+  function activeDatabaseForImport(): string | null {
+    if (!connectionId) return null;
+    const selected = useConnectionStore.getState().activeDatabaseByConnection[connectionId];
+    return selected || connection?.database_name || null;
   }
 
   const handleCountRows: DatabaseTableAction = (schema, table, database) =>
@@ -489,6 +507,72 @@ export function SchemaExplorer({
                 className={refreshing ? "animate-spin" : undefined}
               />
             </Button>
+          )}
+          {connectionId && (
+            <DropdownMenu modal={false}>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  aria-label="Database actions"
+                  title="Create database, import SQL"
+                  data-testid="schema-actions"
+                >
+                  <MoreHorizontal size={14} aria-hidden="true" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                {canCreateDatabase(driver ?? undefined) && (
+                  <DropdownMenuItem
+                    data-testid="schema-create-database"
+                    onSelect={() =>
+                      useCreateDatabaseStore.getState().open({
+                        connectionId: connectionId ?? "",
+                        connectionName: connection?.name ?? "connection",
+                        engine: driver ?? "",
+                      })
+                    }
+                  >
+                    Create Database…
+                  </DropdownMenuItem>
+                )}
+                <DropdownMenuItem
+                  data-testid="schema-import-sql"
+                  onSelect={() => {
+                    const db = activeDatabaseForImport();
+                    if (!db) {
+                      showNotice("error", "Select a database first, then Import SQL.");
+                      return;
+                    }
+                    useDatabaseScriptStore.getState().open("import", {
+                      connectionId: connectionId ?? "",
+                      database: db,
+                      engine: driver ?? "",
+                    });
+                  }}
+                >
+                  Import SQL (Restore)…
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  data-testid="schema-export-sql"
+                  onSelect={() => {
+                    const db = activeDatabaseForImport();
+                    if (!db) {
+                      showNotice("error", "Select a database first, then Export SQL.");
+                      return;
+                    }
+                    useDatabaseScriptStore.getState().open("export", {
+                      connectionId: connectionId ?? "",
+                      database: db,
+                      engine: driver ?? "",
+                    });
+                  }}
+                >
+                  Export SQL…
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           )}
         </div>
       </div>

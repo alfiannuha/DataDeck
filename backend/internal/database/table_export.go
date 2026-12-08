@@ -2,6 +2,7 @@ package database
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 	"strings"
@@ -65,16 +66,34 @@ func (m *Manager) ExportTable(ctx context.Context, id string, cfg Config, req mo
 		}
 	}
 
+	return m.exportTableWith(ctx, id, cfg, connector, streamer, db, entry, columns, req.Sort, req.Filters, sink)
+}
+
+// streamTableOpener is the subset of Connector needed to stream one table's rows.
+type streamTableOpener interface {
+	StreamTable(ctx context.Context, db *sql.DB, sqlText string, args []any, emit func(row []any) error) error
+}
+
+// exportTableWith builds and streams the SELECT for one already-resolved table
+// (its metadata and the columns to project are supplied by the caller). Sharing
+// this with StreamTableRows lets the database exporter stream every table from a
+// single introspection instead of re-introspecting the whole database per table
+// (which made large exports O(N^2) in catalog round-trips).
+func (m *Manager) exportTableWith(
+	ctx context.Context, id string, cfg Config, connector Connector, streamer streamTableOpener,
+	db *sql.DB, entry *model.Table, columns []model.Column, sort *model.TableSort, filters []model.TableFilter, sink ExportSink,
+) error {
 	d := dialectFor(connector.Capabilities())
-	// Engines with a default schema (SQL Server) qualify bare tables with it;
-	// PostgreSQL uses the requested schema; MySQL/SQLite load unqualified.
-	schemaForSQL := d.resolveSchema(req.Schema, cfg.Driver)
+	schemaForSQL := d.resolveSchema(cfg.Database, cfg.Driver)
+	if entry.Schema != "" {
+		schemaForSQL = d.resolveSchema(entry.Schema, cfg.Driver)
+	}
 	projection := make([]string, len(columns))
 	for i, column := range columns {
 		projection[i] = d.quoteIdentifier(column.Name)
 	}
 
-	whereClause, filterArgs, orderBy, err := tableWhereAndOrder(d, string(cfg.Driver), entry, columns, req.Sort, req.Filters)
+	whereClause, filterArgs, orderBy, err := tableWhereAndOrder(d, string(cfg.Driver), entry, columns, sort, filters)
 	if err != nil {
 		return err
 	}
@@ -98,4 +117,37 @@ func (m *Manager) ExportTable(ctx context.Context, id string, cfg Config, req mo
 		m.evict(id, cfg)
 	}
 	return err
+}
+
+// StreamTableRows streams one base table's INSERT rows using table metadata the
+// caller already has (from a single database introspection), so a whole-database
+// export does not re-introspect per table. It mirrors ExportTable's SQL semantics
+// (insertable columns only, quoted identifiers, canonical value encoding).
+func (m *Manager) StreamTableRows(ctx context.Context, id string, cfg Config, ref TableExportRef, sink ExportSink) error {
+	connector, ok := m.connectors[cfg.Driver]
+	if !ok {
+		return fmt.Errorf("%w: %s", ErrUnsupportedDriver, cfg.Driver)
+	}
+	streamer, ok := connector.(streamTableOpener)
+	if !ok {
+		return fmt.Errorf("%w: table streaming is not implemented for %s", ErrNotImplemented, cfg.Driver)
+	}
+	db, err := m.Open(ctx, id, cfg)
+	if err != nil {
+		return err
+	}
+	entry := &model.Table{Schema: ref.Schema, Name: ref.Table, Type: ref.ObjectType, Columns: ref.Columns}
+	columns, err := insertableColumns(ref.Columns)
+	if err != nil {
+		return err
+	}
+	return m.exportTableWith(ctx, id, cfg, connector, streamer, db, entry, columns, nil, nil, sink)
+}
+
+// TableExportRef carries already-introspected metadata for StreamTableRows.
+type TableExportRef struct {
+	Schema     string
+	Table      string
+	ObjectType string
+	Columns    []model.Column
 }

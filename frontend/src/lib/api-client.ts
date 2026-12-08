@@ -254,9 +254,17 @@ export function parseContentDispositionFilename(
  * normalized into an ApiClientError exactly like apiFetch. This keeps the
  * "errors are envelopes, success is a file" contract in one place.
  */
+export interface DownloadProgress {
+  /** Bytes received so far. */
+  received: number;
+  /** Total bytes when the server sent Content-Length, else 0 (unknown). */
+  total: number;
+}
+
 export async function apiFetchDownload(
   path: string,
   init?: RequestInit,
+  onProgress?: (progress: DownloadProgress) => void,
 ): Promise<DownloadResult> {
   let response: Response;
   try {
@@ -299,11 +307,32 @@ export async function apiFetchDownload(
     );
   }
 
-  const blob = await response.blob();
-  return {
-    blob,
-    filename: parseContentDispositionFilename(
-      response.headers.get("Content-Disposition"),
-    ),
-  };
+  const filename = parseContentDispositionFilename(
+    response.headers.get("Content-Disposition"),
+  );
+
+  // Stream the body so the caller can show live progress. Because the backend
+  // now flushes the export incrementally, received-bytes tracks real export
+  // progress rather than appearing to hang until completion.
+  if (!onProgress || !response.body) {
+    const blob = await response.blob();
+    return { blob, filename };
+  }
+
+  const total = Number(response.headers.get("Content-Length")) || 0;
+  const reader = response.body.getReader();
+  const chunks: BlobPart[] = [];
+  let received = 0;
+  onProgress({ received: 0, total });
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    if (value) {
+      chunks.push(value);
+      received += value.length;
+      onProgress({ received, total });
+    }
+  }
+  const blob = new Blob(chunks);
+  return { blob, filename };
 }

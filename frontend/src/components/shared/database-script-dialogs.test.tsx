@@ -64,10 +64,12 @@ describe("DatabaseScriptDialogs (PRF-02/T17)", () => {
     fireEvent.click(screen.getByTestId("database-export-submit"));
 
     await waitFor(() =>
-      expect(exportDatabase).toHaveBeenCalledWith("c1", {
-        database: "alpha",
-        mode: "data",
-      }),
+      expect(exportDatabase).toHaveBeenCalledWith(
+        "c1",
+        { database: "alpha", mode: "data" },
+        undefined,
+        expect.any(Function),
+      ),
     );
     expect(downloadBlob).toHaveBeenCalledWith(expect.any(Blob), "alpha_schema_data.sql");
     await waitFor(() => expect(useDatabaseScriptStore.getState().request).toBeNull());
@@ -110,5 +112,17 @@ describe("DatabaseScriptDialogs (PRF-02/T17)", () => {
     fireEvent.click(screen.getByTestId("database-restore-execute"));
     await screen.findByTestId("database-restore-done");
     expect(executeDatabaseImport).toHaveBeenCalledWith("c1", "tok-1");
+  });
+  it("shows a clear export progress state while running", async () => {
+    // A never-resolving export keeps the dialog in the exporting stage.
+    vi.mocked(exportDatabase).mockImplementation(
+      () => new Promise(() => {}) as never,
+    );
+    useDatabaseScriptStore.getState().open("export", target);
+    renderWithProviders(<DatabaseScriptDialogs />);
+    fireEvent.click(screen.getByTestId("database-export-submit"));
+    const progress = await screen.findByTestId("database-export-progress");
+    expect(progress).toHaveTextContent(/Generating SQL script|Preparing export/);
+    expect(screen.getByTestId("database-export-submit")).toBeDisabled();
   });
 });

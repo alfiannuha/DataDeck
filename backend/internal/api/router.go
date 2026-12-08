@@ -92,6 +92,7 @@ func (s *Server) Router() http.Handler {
 		r.Post("/connections/{id}/reconnect", connections.Reconnect)
 		r.Get("/connections/{id}/schemas", connections.Schemas)
 		r.Get("/connections/{id}/databases", connections.Databases)
+		r.Post("/connections/{id}/databases", connections.DatabaseCreate)
 		r.Get("/connections/{id}/table-data", connections.TableData)
 		r.Post("/connections/{id}/table-data/rows", connections.InsertRow)
 		r.Patch("/connections/{id}/table-data/rows", connections.UpdateRow)

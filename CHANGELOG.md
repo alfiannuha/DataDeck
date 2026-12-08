@@ -3,6 +3,36 @@
 All notable changes to DataDeck are documented here. This project follows
 [Semantic Versioning](https://semver.org/).
 
+## [0.9.1] — 2026-12-07
+
+### Fixed
+- **Much faster, non-hanging database export.** The exporter re-introspected the
+  entire database's catalog once per table (O(N²) round-trips) and buffered the
+  whole script to a temp file before sending. It now introspects once, reuses the
+  cached table metadata, and **streams the SQL directly to the client with
+  incremental flushes** — a 100k-row / 9 MB export completes in ~0.1s with an
+  immediate first byte instead of appearing hung.
+- **Clear export progress.** The Export dialog now shows staged status
+  (preparing → generating → saving), a live byte progress bar (or "X written…"
+  when size is unknown), an elapsed timer, and the target/mode — instead of a
+  disabled "Exporting…" button.
+
+### Added
+- **Create Database** for PostgreSQL/MySQL (Schema header **⋯ → Create
+  Database…**, and via the database context menu path). Creates an empty
+  database, verifies it, and refreshes the explorer — the target for importing a
+  DataDeck SQL file.
+- **Discoverable Import/Export.** The Schema header now has a **⋯** menu with
+  **Create Database…**, **Import SQL (Restore)…**, and **Export SQL…**, so these
+  actions no longer require knowing to right-click. The Import dialog explains
+  that a new database is provisioned via Create Database first, then imported
+  into; a database restore creates its tables.
+
+### Notes
+- Creating a single new table inside an already-populated database still requires
+  a DataDeck SQL artifact restore into an empty database (which recreates all its
+  tables); a standalone table designer is not part of this release.
+
 ## [0.9.0] — 2026-12-07
 
 ### Changed

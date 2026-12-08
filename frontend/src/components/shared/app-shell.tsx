@@ -14,6 +14,7 @@ import { StatusBar } from "./status-bar";
 import { ToastViewport } from "./toast-viewport";
 import { TopBar } from "./top-bar";
 import { UpdateDialog } from "./update-dialog";
+import { CreateDatabaseDialog } from "./create-database-dialog";
 import { Workspace } from "./workspace";
 
 /**
@@ -72,6 +73,7 @@ export function AppShell() {
       </div>
       <StatusBar />
       <UpdateDialog />
+      <CreateDatabaseDialog />
       <ToastViewport />
     </div>
   );

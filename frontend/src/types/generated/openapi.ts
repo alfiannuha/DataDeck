@@ -1071,7 +1071,90 @@ export interface paths {
             };
         };
         put?: never;
-        post?: never;
+        /**
+         * Create an empty database
+         * @description Creates an empty database on the connection's server (PostgreSQL/MySQL). Used to provision a target before importing a DataDeck SQL artifact. The name is dialer-quoted; existence is verified before reporting success. SQLite is a local file and is not supported here.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description Connection id */
+                    id: string;
+                };
+                cookie?: never;
+            };
+            /** @description New database */
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["handler.DatabaseCreateRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data?: unknown;
+                            error?: components["schemas"]["response.APIError"];
+                            meta?: {
+                                [key: string]: unknown;
+                            };
+                            success?: boolean;
+                        } & components["schemas"]["data"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["response.ErrorEnvelope"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["response.ErrorEnvelope"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["response.ErrorEnvelope"];
+                    };
+                };
+                /** @description Not Implemented */
+                501: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["response.ErrorEnvelope"];
+                    };
+                };
+                /** @description Bad Gateway */
+                502: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["response.ErrorEnvelope"];
+                    };
+                };
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;
@@ -3153,6 +3236,14 @@ export interface components {
             ssl_mode?: "disable" | "allow" | "prefer" | "require" | "verify-ca" | "verify-full";
             /** @example appuser */
             username?: string;
+        };
+        "handler.DatabaseCreateRequest": {
+            /**
+             * @description Name is the new database name (required). It is identifier-quoted and the
+             *     engine enforces its own naming rules.
+             * @example appdb
+             */
+            name?: string;
         };
         "handler.DatabaseDeletePreflight": {
             connection_id?: string;
