@@ -50,7 +50,7 @@ jobs:
       - name: Setup Go
         uses: actions/setup-go@v7
         with:
-          go-version: "1.26.11"
+          go-version: "1.26.12"
           cache-dependency-path: backend/go.mod
 
       - name: Frontend dependencies
@@ -112,14 +112,13 @@ jobs:
       matrix:
         include:
           - label: macos-arm64
-            os: macos-14          # Apple Silicon
+            os: macos-latest       # hosted macOS (arm64 by default; retired macos-14 label caused jobs to cancel)
             target: aarch64-apple-darwin
             bundles: app,dmg
             artifact_suffix: macos-arm64
           - label: macos-x64
-            os: macos-14          # Intel target cross-compiled on Apple Silicon
-                                  # (macos-13 is deprecated; x86_64 target + Go
-                                  # amd64 cross-build are added below)
+            os: macos-latest       # x86_64 target cross-compiled on the arm64 host
+                                  # (x86_64 rust target + Go amd64 cross-build)
             target: x86_64-apple-darwin
             bundles: app,dmg
             artifact_suffix: macos-x64
@@ -152,7 +151,7 @@ jobs:
       - name: Setup Go
         uses: actions/setup-go@v7
         with:
-          go-version: "1.26.11"
+          go-version: "1.26.12"
           cache-dependency-path: backend/go.mod
 
       - name: Frontend dependencies
@@ -244,7 +243,7 @@ jobs:
       # unsigned/invalid bundle, a wrong-arch sidecar, a broken DMG, or missing
       # updater signature fails CI. Distribution type: PERSONAL / NOT NOTARIZED.
       - name: Validate macOS bundle (signature, sidecar arch, DMG, updater)
-        if: matrix.os == 'macos-14'
+        if: startsWith(matrix.os, 'macos')
         shell: bash
         run: |
           set -euo pipefail
@@ -278,7 +277,7 @@ jobs:
 
       # --- upload per-target artifacts (no release) ------------------------
       - name: Upload artifacts (macOS)
-        if: matrix.os == 'macos-14'
+        if: startsWith(matrix.os, 'macos')
         uses: actions/upload-artifact@v4
         with:
           name: DataDeck-${{ steps.version.outputs.value }}-${{ matrix.artifact_suffix }}
