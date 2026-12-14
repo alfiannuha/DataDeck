@@ -33,6 +33,7 @@ export function UpdateDialog() {
   const latest = useUpdateStore((s) => s.latest);
   const assetUnavailable = useUpdateStore((s) => s.assetUnavailable);
   const error = useUpdateStore((s) => s.error);
+  const progress = useUpdateStore((s) => s.progress);
   const open = useUpdateStore((s) => s.dialogOpen);
   const closeDialog = useUpdateStore((s) => s.closeDialog);
   const openDialog = useUpdateStore((s) => s.openDialog);
@@ -119,7 +120,9 @@ export function UpdateDialog() {
           <div className="flex items-center gap-2 rounded border border-border bg-muted/40 p-3 text-xs text-muted-foreground" role="status" aria-live="polite">
             <Loader2 size={14} className="animate-spin" aria-hidden="true" />
             {status === "installing"
-              ? "Verifying and installing the update…"
+              ? progress !== null && progress > 0
+                ? `Downloading and installing… ${progress}%`
+                : "Verifying and installing the update…"
               : "Waiting for the new version to come up…"}
           </div>
         )}

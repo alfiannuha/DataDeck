@@ -89,6 +89,48 @@ make tauri-build-macos
 `npm run build:static` (Tauri `beforeBuildCommand`), producing `frontend/out`
 which Tauri embeds at compile time — no Node server is needed at runtime.
 
+## Auto-update (desktop)
+
+The desktop app updates through **`tauri-plugin-updater`**, which downloads a
+signed `DataDeck.app.tar.gz`, verifies its signature, replaces the whole `.app`
+bundle and relaunches. This is required because the Tauri webview serves the UI
+from assets embedded in the app binary — the old Go sidecar self-updater could
+only swap the backend sidecar, never the frontend. The Go backend's own
+`/api/v1/update/*` updater is still used by the web/server build (non-Tauri
+runtime), where the Go binary serves the embedded SPA.
+
+Signing keys (one-time):
+
+```bash
+# Private key stays OUTSIDE the repo. Never commit it or paste it into CI logs.
+npx tauri signer generate -w ~/.tauri/datadeck.key
+# The public key is already set in tauri.conf.json → plugins.updater.pubkey.
+```
+
+To publish a desktop update:
+
+```bash
+# 1. Bump VERSION, tauri.conf.json version, and Cargo.toml version (semver).
+# 2. Build with the private key so Tauri signs the updater bundle.
+export TAURI_SIGNING_PRIVATE_KEY=~/.tauri/datadeck.key
+make tauri-build-macos
+#   → bundle/macos/DataDeck.app                (the app)
+#   → bundle/macos/DataDeck.app.tar.gz         (updater bundle)
+#   → bundle/macos/DataDeck.app.tar.gz.sig     (its signature)
+# 3. Upload DataDeck.app.tar.gz and DataDeck.app.tar.gz.sig to the release,
+#    then generate and upload the manifest:
+node scripts/generate-latest-json.mjs --version <ver> --arch aarch64
+#    → latest.json   (upload it to the same release)
+```
+
+The app checks `https://github.com/alfiannuha/DataDeck/releases/latest/download/latest.json`.
+CI supplies the key via the `TAURI_SIGNING_PRIVATE_KEY` secret; builds without it
+run `tauri build --no-sign` (bundles are produced but cannot be used for updates).
+
+Migration note: desktop builds up to v0.9.2 used the Go sidecar updater, which
+cannot install a Tauri update. An existing install must be replaced **once** with
+a build that contains `tauri-plugin-updater`; subsequent updates are in-app.
+
 ## Testing
 
 - Static export: `cd frontend && npm run build:static`.

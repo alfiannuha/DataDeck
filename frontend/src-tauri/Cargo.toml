@@ -24,6 +24,8 @@ keyring = { version = "3", features = ["apple-native", "windows-native", "sync-s
 getrandom = "0.3"
 tokio = { version = "1", features = ["process", "time", "sync", "io-util", "macros", "rt-multi-thread"] }
 tauri-plugin-single-instance = "2"
+tauri-plugin-updater = "2"
+tauri-plugin-process = "2"
 
 [profile.release]
 codegen-units = 1

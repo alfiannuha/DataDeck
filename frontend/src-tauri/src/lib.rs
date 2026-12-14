@@ -421,6 +421,12 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
         .plugin(tauri_plugin_clipboard_manager::init())
+        // Whole-app self-update: downloads the signed .app.tar.gz, verifies its
+        // signature against the configured pubkey, replaces the bundle and
+        // relaunches. The Go backend's own updater only swaps the sidecar and
+        // cannot deliver a new frontend, so desktop uses this instead.
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_process::init())
         .manage(state)
         .invoke_handler(tauri::generate_handler![api_base_url])
         .setup(|app| {

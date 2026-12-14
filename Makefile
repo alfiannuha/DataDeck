@@ -88,7 +88,10 @@ tauri-dev: tauri-sidecar
 	cd frontend && npx tauri dev
 
 # Production desktop build (.app/.dmg on macOS Apple Silicon). Builds the
-# sidecar + static export, then the Tauri bundle.
+# sidecar + static export, then the Tauri bundle. Signed updater artifacts
+# (.app.tar.gz + .sig) require TAURI_SIGNING_PRIVATE_KEY, e.g.
+#   export TAURI_SIGNING_PRIVATE_KEY=~/.tauri/datadeck.key
+# See docs/reference/desktop-tauri.md#auto-update-desktop.
 tauri-build-macos: tauri-sidecar
 	cd frontend && npx tauri build --target aarch64-apple-darwin
 

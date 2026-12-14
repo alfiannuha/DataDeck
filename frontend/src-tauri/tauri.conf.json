@@ -42,6 +42,15 @@
     "longDescription": "DataDeck is a local-first database GUI for PostgreSQL, MySQL, SQLite, and SQL Server.",
     "macOS": {
       "minimumSystemVersion": "11.0"
+    },
+    "createUpdaterArtifacts": true
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDMwNzVFNzRGOEFCNEY0RUEKUldUcTlMU0tUK2QxTUlhNy8vOUhEU1A5dStqRVV3clBkUy8rVFVGNElyR0pIdC9zVlpYb3Nsd0oK",
+      "endpoints": [
+        "https://github.com/alfiannuha/DataDeck/releases/latest/download/latest.json"
+      ]
     }
   }
 }
