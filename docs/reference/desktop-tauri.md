@@ -245,32 +245,90 @@ blocks on the single-instance socket until the first is ready, then exits).
 ## CI (GitHub Actions)
 
 `.github/workflows/tauri-build.yml` verifies and builds the desktop app on
-pushes/PRs to `tauri-version` and on manual dispatch. It **never** creates tags
-or releases and never signs.
+pushes/PRs to **`main`/`tauri-version`** and on manual dispatch. It uploads
+per-target artifacts; it does **not** create tags or releases. Distribution type
+is always **PERSONAL / NOT NOTARIZED**.
 
 Stages:
 
 1. **checks** (ubuntu): frontend lint + typecheck + tests, Go build/vet/tests,
    and `cargo check --locked`.
-2. **build** (matrix): for each target, install Go/Node/Rust + the target
-   triple, build the Go sidecar for *that* triple via
-   `scripts/build-tauri-sidecar.sh <triple>`, then
-   `tauri build --target <triple> --bundles <list> --ci`, validate the bundle
-   exists, and upload a per-target artifact.
+2. **build** (matrix): install Go/Node/Rust + the target triple, build the Go
+   sidecar for *that* triple via `scripts/build-tauri-sidecar.sh <triple>`, then
+   `tauri build --target <triple> --bundles <list> --ci`, then **validate** and
+   upload a per-target artifact.
 
 | Matrix | Runner | Target | Bundles |
 | --- | --- | --- | --- |
-| macos-arm64 | `macos-14` | `aarch64-apple-darwin` | app, dmg |
-| macos-x64 | `macos-13` | `x86_64-apple-darwin` | app, dmg |
+| macos-arm64 | `macos-latest` | `aarch64-apple-darwin` | app, dmg |
+| macos-x64 | `macos-latest` | `x86_64-apple-darwin` (cross-compiled) | app, dmg |
 | windows-x64 | `windows-2022` | `x86_64-pc-windows-msvc` | nsis, msi |
 | linux-x64 | `ubuntu-22.04` | `x86_64-unknown-linux-gnu` | appimage, deb |
 
-Artifacts are named `DataDeck-<version>-<platform>` where `<version>` is read
-from the repo `VERSION` file (not hardcoded). Linux needs the WebKitGTK 4.1 /
-GTK3 / appindicator / librsvg / patchelf packages (installed in the job); the Go
-sidecar is CGO-free and statically linked, so no extra runtime libs. Signature:
-none (no Developer ID / certs) — macOS output is **not notarized** and Windows
-output is unsigned; Gatekeeper/SmartScreen will warn.
+The macOS job **fails** if: `Contents/_CodeSignature/CodeResources` is missing,
+`codesign --verify --deep --strict` fails, the sidecar is signed with the wrong
+arch, `hdiutil verify` fails, or `DataDeck.app.tar.gz.sig` is missing. It needs
+the `TAURI_SIGNING_PRIVATE_KEY` repo secret to sign the updater bundle.
 
-Run manually: **Actions → Tauri desktop build → Run workflow** (on the
-`tauri-version` branch). Artifacts appear under the run's Artifacts section.
+## Build & release checklist (avoid regressions)
+
+These are the exact failure modes hit before — follow them on every feature/fix
+that touches the desktop build.
+
+**1. Version bump (all of them) — then verify.**
+Bump `VERSION`, `backend/internal/version/version.go`,
+`frontend/package.json`, `frontend/package-lock.json` (2 spots: root `version`
+and `packages[""].version`), `frontend/src/lib/build-info.ts` fallback,
+`docker/Dockerfile` (both `ARG VERSION=` lines), `frontend/src-tauri/tauri.conf.json`,
+and `frontend/src-tauri/Cargo.toml` (+ refresh `Cargo.lock` via
+`cd frontend/src-tauri && cargo check`). Then run:
+```bash
+bash scripts/check-version.sh   # must print "VERSION CONSISTENCY: OK"
+```
+
+**2. macOS signing MUST be set — or the app is "damaged".**
+`tauri.conf.json` → `bundle.macOS.signingIdentity: "-"` (ad-hoc) and
+`hardenedRuntime: false` must stay. If `signingIdentity` is unset, Tauri skips
+bundle signing, `_CodeSignature` is absent, and macOS reports **"DataDeck is
+damaged and can't be opened"**. Never ship a `.app` without
+`Contents/_CodeSignature/CodeResources`.
+
+**3. Sidecar architecture must match the target.**
+Always build it with an explicit triple:
+`bash scripts/build-tauri-sidecar.sh <target-triple>` (never a host-arch binary).
+
+**4. Updater signing keypair is permanent.**
+The `plugins.updater.pubkey` in `tauri.conf.json` must match the private key at
+`~/.tauri/datadeck.key` (also stored as the `TAURI_SIGNING_PRIVATE_KEY` CI
+secret). **Never rotate/regenerate** it — existing installs would stop updating.
+Never commit the private key. Build with:
+```bash
+export TAURI_SIGNING_PRIVATE_KEY="$HOME/.tauri/datadeck.key"
+```
+
+**5. Verify before shipping (local build).**
+```bash
+bash scripts/verify-macos-bundle.sh \
+  frontend/src-tauri/target/aarch64-apple-darwin/release/bundle
+```
+This checks `_CodeSignature`, `codesign --verify --deep --strict`, sidecar arch,
+`hdiutil verify`, and the updater `.sig`. It must PASS before you publish.
+
+**6. CI runners: use `macos-latest`, not old labels.**
+`macos-14`/`macos-13` are retired here — jobs on those labels are **cancelled
+with 0 steps** (never get a runner). Keep `macos-latest`. `concurrency.
+cancel-in-progress` stays `false` so queued mac jobs aren't dropped.
+
+**7. Keep the Go toolchain patched.**
+`release.yml` runs `govulncheck`; stale stdlib (e.g. `go1.26.11`) fails the gate
+and blocks the release. Keep `go-version` in every workflow and the
+`golang:<ver>-alpine` image in `docker/Dockerfile` on a patched Go.
+
+**8. Publishing a desktop release.**
+Publish the DMG + `DataDeck.app.tar.gz` + `.sig` + `latest.json` (from
+`scripts/generate-latest-json.mjs`) + checksums. Label the release
+**Personal / Not notarized**. Never run `sudo spctl --master-disable`, never
+disable SIP, never modify the `.app` after it is signed.
+
+Run the desktop workflow manually: **Actions → Tauri desktop build → Run
+workflow** (select `main`).

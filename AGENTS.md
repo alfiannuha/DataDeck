@@ -303,3 +303,22 @@ Frontend API types are generated from the committed OpenAPI document:
 ```bash
 cd frontend && npm run generate:api   # src/types/generated/openapi.ts
 ```
+
+### Desktop (Tauri) build — read before changing packaging/signing
+
+Before any change that touches the desktop build, read
+`docs/reference/desktop-tauri.md` → **"Build & release checklist (avoid
+regressions)"**. It encodes the pitfalls that previously produced a
+"DataDeck is damaged and can't be opened" build and cancelled macOS CI jobs:
+
+- `bundle.macOS.signingIdentity: "-"` must stay, or the app ships unsigned
+  (no `_CodeSignature`) and macOS reports it as damaged.
+- Bump the version in every location and run `bash scripts/check-version.sh`.
+- Build the sidecar per target triple and verify before shipping:
+  `bash scripts/verify-macos-bundle.sh <.../release/bundle>` must PASS.
+- CI macOS runners must use `macos-latest` (old `macos-14`/`macos-13` labels are
+  retired → jobs cancelled with 0 steps).
+- Never rotate the updater keypair (`~/.tauri/datadeck.key` /
+  `TAURI_SIGNING_PRIVATE_KEY`); never commit the private key; keep the Go
+  toolchain patched so `release.yml`'s `govulncheck` gate passes.
+
