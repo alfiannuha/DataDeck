@@ -141,12 +141,49 @@ a build that contains `tauri-plugin-updater`; subsequent updates are in-app.
   binds a port and `/api/v1/health` responds; quit and confirm no
   `datadeck-backend` process remains.
 
+## Personal installation (macOS, ad-hoc signed)
+
+DataDeck's macOS builds are **ad-hoc signed, not notarized** (personal use; no
+Apple Developer Program). An ad-hoc signature makes the bundle *integrity-valid*
+(so macOS no longer reports "DataDeck is damaged and can't be opened"), but
+Gatekeeper still treats it as from an unidentified developer. A browser-downloaded
+copy therefore needs a one-time, per-app approval.
+
+1. Download `DataDeck-<ver>-macos-arm64.dmg` from the official GitHub Release
+   (`https://github.com/alfiannuha/DataDeck/releases`). Do not use third-party mirrors.
+2. Verify the checksum before opening:
+   ```bash
+   shasum -a 256 ~/Downloads/DataDeck-<ver>-macos-arm64.dmg
+   # compare against the checksums published in the same release
+   ```
+3. Open the DMG and drag **DataDeck** into **Applications**.
+4. First launch — only if macOS blocks it:
+   - Use **System Settings → Privacy & Security → Open Anyway**, or right-click
+     the app → **Open** → **Open**.
+   - If still blocked, and you have verified the checksum and the path, clear the
+     quarantine flag on that one app:
+     ```bash
+     xattr -dr com.apple.quarantine "/Applications/DataDeck.app"
+     ```
+     or use the guarded helper (verifies the bundle id `io.datadeck.desktop`,
+     warns, asks for confirmation, touches only the given app):
+     ```bash
+     scripts/remove-quarantine.sh "/Applications/DataDeck.app"
+     ```
+5. Launch DataDeck. In-app updates then replace the whole signed `.app` on
+   future releases.
+
+Why the block happens: the app is ad-hoc signed, not Developer-ID signed or
+notarized, so Gatekeeper cannot verify it. This is expected for personal,
+non-notarized builds. Clearing quarantine only affects that one bundle — it does
+**not** disable Gatekeeper/SIP or make the app trusted. Never run
+`sudo spctl --master-disable`.
+
 ## Known limitations
 
 - **Not notarized / not Developer ID signed.** The `.app`/`.dmg` are ad-hoc
-  signed. On first launch Gatekeeper warns: right-click → Open, or
-  `xattr -dr com.apple.quarantine /Applications/DataDeck.app`. Ad-hoc signing is
-  not equivalent to Developer ID + notarization.
+  signed (see *Personal installation* above). Ad-hoc signing is not equivalent to
+  Developer ID + notarization.
 - Priority target is macOS Apple Silicon; other targets build the same way by
   passing the corresponding Rust triple to `scripts/build-tauri-sidecar.sh` and
   `tauri build --target`.

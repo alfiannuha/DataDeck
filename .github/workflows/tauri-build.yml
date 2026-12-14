@@ -6,22 +6,23 @@ name: Tauri desktop build
 # tags or GitHub Releases. Updater artifacts are signed only when the
 # TAURI_SIGNING_PRIVATE_KEY secret is set (otherwise builds run with --no-sign).
 #
-# Triggers: pushes and PRs against the desktop branch, plus manual dispatch.
+# Triggers: pushes and PRs against main/tauri-version, plus manual dispatch.
 on:
   push:
-    branches: ["tauri-version"]
+    branches: ["main", "tauri-version"]
   pull_request:
-    branches: ["tauri-version"]
+    branches: ["main", "tauri-version"]
   workflow_dispatch:
 
 # Least privilege: read-only repo contents; no release/upload-to-release rights.
 permissions:
   contents: read
 
-# Avoid duplicate runs for the same ref; cancel superseded PR builds.
+# Serialize per ref but do NOT cancel in-flight runs: macOS runners are slow to
+# queue, and a superseding push would otherwise cancel a queued mac build.
 concurrency:
   group: tauri-build-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 env:
   DATADECK_STATIC_EXPORT: "true"
@@ -237,6 +238,43 @@ jobs:
             echo "::error::no bundle output found under $ROOT"; exit 1
           fi
           echo "bundle file count: $COUNT"
+
+      # --- macOS: verify the bundle is validly (ad-hoc) signed + packaged ---
+      # Guards the "DataDeck is damaged and can't be opened" regression: an
+      # unsigned/invalid bundle, a wrong-arch sidecar, a broken DMG, or missing
+      # updater signature fails CI. Distribution type: PERSONAL / NOT NOTARIZED.
+      - name: Validate macOS bundle (signature, sidecar arch, DMG, updater)
+        if: matrix.os == 'macos-14'
+        shell: bash
+        run: |
+          set -euo pipefail
+          ROOT="frontend/src-tauri/target/${{ matrix.target }}/release/bundle"
+          APP="$ROOT/macos/DataDeck.app"
+          SIDECAR="$APP/Contents/MacOS/datadeck-backend"
+          DMG="$(ls "$ROOT"/dmg/*.dmg | head -1)"
+          UPD="$ROOT/macos/DataDeck.app.tar.gz"
+
+          echo "::notice::Distribution: PERSONAL / NOT NOTARIZED (ad-hoc signed)"
+          # 1. Bundle must be signed (has a CodeResources seal) and strictly valid.
+          test -f "$APP/Contents/_CodeSignature/CodeResources" \
+            || { echo "::error::missing _CodeSignature — bundle not codesigned (set bundle.macOS.signingIdentity)"; exit 1; }
+          codesign --verify --deep --strict --verbose=2 "$APP"
+          # 2. Sidecar must be signed and match the target architecture.
+          codesign --verify --strict --verbose=2 "$SIDECAR"
+          case "${{ matrix.target }}" in
+            aarch64-apple-darwin) WANT=arm64 ;;
+            x86_64-apple-darwin)  WANT=x86_64 ;;
+            *)                    WANT="" ;;
+          esac
+          ARCHS="$(lipo -archs "$SIDECAR")"
+          echo "sidecar archs: $ARCHS (want $WANT)"
+          [ -z "$WANT" ] || echo "$ARCHS" | grep -qw "$WANT" || { echo "::error::sidecar arch mismatch"; exit 1; }
+          # 3. Updater bundle + minisign signature must exist (needs the signing key).
+          test -f "$UPD" || { echo "::error::missing updater bundle $UPD"; exit 1; }
+          test -f "$UPD.sig" || { echo "::error::missing updater signature — set TAURI_SIGNING_PRIVATE_KEY"; exit 1; }
+          # 4. DMG integrity + checksums.
+          hdiutil verify "$DMG"
+          shasum -a 256 "$DMG" "$UPD" | tee checksums-macos.txt
 
       # --- upload per-target artifacts (no release) ------------------------
       - name: Upload artifacts (macOS)
